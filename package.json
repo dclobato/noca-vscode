@@ -1,0 +1,47 @@
+{
+  "name": "noca-arena",
+  "displayName": "NOCA Arena",
+  "description": "Submit competitive programming solutions to NOCA Arena from Visual Studio Code.",
+  "version": "0.0.1",
+  "publisher": "noca",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "noca",
+    "arena",
+    "competitive programming",
+    "online judge"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://git.lobato.org:10880/dclobato/noca-vscode.git"
+  },
+  "bugs": {
+    "url": "https://git.lobato.org:10880/dclobato/noca-vscode/issues"
+  },
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "nocaArena.about",
+        "title": "NOCA Arena: About"
+      }
+    ]
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "compile": "tsc",
+    "watch": "tsc --watch",
+    "vscode:prepublish": "npm run compile",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/vscode": "1.95.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "5.9.3"
+  }
+}
