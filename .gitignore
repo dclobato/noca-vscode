@@ -1,15 +1,24 @@
-# Dependencies and build output
+# Node.js dependencies and local npm cache
 node_modules/
-out/
-coverage/
-*.vsix
+.npm/
 
-# Extension development host
+# TypeScript build output and incremental compiler cache
+out/
+dist/
+*.tsbuildinfo
+
+# Test coverage
+coverage/
+
+# VS Code extension packages and development host
+*.vsix
 .vscode-test/
 
-# Local configuration, logs, and OS metadata
+# Local environment and logs
 .env
 .env.*
 *.log
+
+# Operating system metadata
 .DS_Store
 Thumbs.db
