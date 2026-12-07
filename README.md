@@ -513,7 +513,7 @@ npm ci
 npm run package
 ```
 
-The package script supplies Gitea-compatible README link bases automatically.
+The package script supplies repository-host-specific README link bases automatically.
 The resulting `noca-arena-X.Y.Z.vsix` can be installed from disk. The
 publisher ID and licensing status must be settled separately before any
 Marketplace publication; this repository's workflow does not publish to
@@ -555,8 +555,8 @@ git push origin v1.0.1
 For the first release of an already versioned commit, create the matching
 tag without changing its version again. Tags are intentionally created by
 the maintainer, not by CI. A manual workflow dispatch may retry an existing
-version tag if needed. Both workflows use the GitHub Actions-compatible
-`.github/workflows/` format, supported by the project's Gitea instance.
+version tag if needed. Both workflows run on GitHub Actions using the
+`.github/workflows/` format.
 Publishing uses the host's REST release API and the built-in Actions job
 token (`contents: write`); no Docker credentials or additional release token
 is required. Repository Actions must be enabled, an `ubuntu-latest` runner

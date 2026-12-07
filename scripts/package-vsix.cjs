@@ -1,5 +1,4 @@
-// VSCE recognizes GitHub/GitLab relative links automatically, but this project
-// is hosted on Gitea. Supply the appropriate defaults for local packaging.
+// Supply repository-host-specific README link defaults for local packaging.
 const { spawnSync } = require('node:child_process');
 const { sourceUrls } = require('./release-vsix.cjs');
 const { repository } = require('../package.json');
