@@ -1,4 +1,4 @@
-import { CreateSubmission, PersonalRanking, ProblemPage, ProblemQuery, Profile, Submission, SubmissionDetails } from "./api-contract";
+import { CreateSubmission, PersonalRanking, ProblemPage, ProblemQuery, Profile, Submission, SubmissionDetails, SubmissionSource } from "./api-contract";
 import { isSubmissionDetails, isUuid } from "./verdict-model";
 import { Buffer } from "node:buffer";
 import { Credential, normalizeServer } from "./credentials";
@@ -142,6 +142,64 @@ export class ArenaClient {
     if (!isSubmissionDetails(result, submissionId)) { throw new ArenaError("Arena returned an unexpected verdict response."); }
     return result;
   }
+
+  getSubmissionSource(submissionId: string, signal?: AbortSignal): Promise<SubmissionSource> {
+    if (!isUuid(submissionId)) { return Promise.reject(new ArenaError("Invalid submission ID.")); }
+    const id = submissionId.toLowerCase();
+    return this.request(`/submissions/${id}/source`, "GET", undefined, undefined, {
+      accept: "text/plain, application/problem+json", timeoutMs: 60000,
+      decode: response => readSource(response, id)
+    }, signal);
+  }
+}
+
+// Allow historical submissions above today's 256 KiB submission limit, while
+// bounding unexpected responses even if Content-Length is absent.
+const MAX_SOURCE_BYTES = 16 * 1024 * 1024;
+// Canonical NOCA language suffixes (shared/language_configs.py). Do not
+// suggest other executable/installer file types from an untrusted header.
+const SOURCE_EXTENSIONS = new Set(["c", "cpp", "py", "java", "js", "kt", "pas", "go", "rs", "cs",
+  "hs", "lua", "pl", "f90", "swift", "rb", "sh", "scala", "ml", "php", "prg", "txt"]);
+
+function sourceFilename(header: string | null, id: string): string {
+  const prefix = "submission-" + id.slice(0, 8);
+  // #413 emits only this canonical attachment form. Never interpret its value
+  // as a path or decode percent escapes/filename* from an unexpected response.
+  const name = /^attachment\s*;\s*filename\s*=\s*"(submission-[0-9a-f]{8}\.[A-Za-z0-9]{1,32})"\s*$/i.exec(header ?? "")?.[1];
+  return name?.startsWith(prefix + ".") && SOURCE_EXTENSIONS.has(name.slice(prefix.length + 1).toLowerCase())
+    ? name : prefix + ".txt";
+}
+
+async function readSource(response: Response, id: string): Promise<SubmissionSource> {
+  if (response.status !== 200 || !/^text\/plain\s*;\s*charset\s*=\s*(?:utf-8|"utf-8")\s*$/i.test(response.headers.get("Content-Type") ?? "") ||
+      Number(response.headers.get("Content-Length")) > MAX_SOURCE_BYTES) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new ArenaError("Arena returned an invalid or oversized source response.");
+  }
+  const reader = response.body?.getReader();
+  const chunks: Buffer[] = [];
+  let size = 0;
+  try {
+    if (reader) {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) { break; }
+        size += value.byteLength;
+        if (size > MAX_SOURCE_BYTES) { throw new ArenaError("Submission source exceeds the download limit."); }
+        chunks.push(Buffer.from(value));
+      }
+    }
+  } catch (error) {
+    await reader?.cancel().catch(() => undefined);
+    if (error instanceof ArenaError) { throw error; }
+    throw new ArenaError("Could not download the submission source (connection or timeout).");
+  } finally { reader?.releaseLock(); }
+  const bytes = Buffer.concat(chunks, size);
+  // Unlike Response.text(), preserve an initial BOM and reject invalid UTF-8.
+  let text: string;
+  try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); }
+  catch { throw new ArenaError("Could not read the submission source as UTF-8."); }
+  return { filename: sourceFilename(response.headers.get("Content-Disposition"), id), text, bytes };
 }
 
 const MAX_PACKAGE_BYTES = 256 * 1024 * 1024;

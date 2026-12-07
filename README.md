@@ -14,8 +14,8 @@ leaving the editor.
 > Free-practice submission and background verdict tracking are implemented
 > against NOCA #112 and #113. Submission tracking and browser navigation
 > were exercised on a live Arena; the local submission archive is covered
-> by fixture-based tests. Personal ranking is implemented against NOCA #114
-> and covered by fixture-based tests.
+> by fixture-based tests. Personal ranking (NOCA #114) and original submission
+> source retrieval (NOCA #413) are implemented and covered by fixture-based tests.
 
 ## Features
 
@@ -31,6 +31,8 @@ the same TypeScript extension. macOS is also a planned desktop target.
   editor. Show execution time, memory usage, and compilation diagnostics when
   the server makes them available.
 - Look up a previous submission by ID and open its details in Arena.
+- Retrieve your own previously submitted source code by ID, independently of
+  verdict access.
 - View your personal ranking and its permitted neighborhood in Arena.
 
 The extension does not run an online judge locally. NOCA's existing AutoJudge
@@ -43,7 +45,8 @@ Use an Arena server that supports the required operations:
 1. Generate a dedicated token in your Arena profile, with the capabilities to
    read your profile, submit solutions and read your own submission verdicts,
    plus the catalogue/package capabilities for browsing and submitting. Add
-   `ranking:read` to view your personal ranking.
+   `ranking:read` to view your personal ranking and `submissions:source` to
+   retrieve your own original submissions.
 2. Open the Command Palette (Ctrl+Shift+P) in VS Code and run **NOCA Arena:
    Configure or Replace Token**. Enter your server URL, choose how long to keep
    the token locally (2 hours by default, other durations or until manually
@@ -178,8 +181,9 @@ feedback. Per-case numeric measurements are displayed only when supplied
 for a verified public sample; the human-readable signal can still be
 shown for other cases. Clean checker output and its truncation warning
 are displayed independently, including for AC. Interactive transcripts
-and attempt history stay in the Arena web page. The source code is not
-shown or retrieved by this tab. A replacement judgment has a different ID;
+and attempt history stay in the Arena web page. Source code is not fetched
+automatically; use the separate **Retrieve submission source** action.
+A replacement judgment has a different ID;
 tracking follows it rather than treating a superseded judgment as a verdict. The side-by-side
 output comparison reproduces only the limited view supplied by Arena,
 including whitespace, independent line numbering, omitted lines and
@@ -190,6 +194,32 @@ after timeout, disconnection or rejudgment. **NOCA Arena: Open Submission
 in Browser** opens the web detail page by UUID (browser login may be
 required). Both commands are also in the Arena sidebar. Removing or
 replacing the token closes live verdict panels.
+
+### Retrieve original submission source
+
+Run **NOCA Arena: Retrieve Submission Source** from the Command Palette or
+the Arena sidebar and enter the submission UUID, or click **Retrieve
+submission source** in a live verdict tab or its result notification. The
+configured token must grant `submissions:source`; neither `profile:read` nor
+`submissions:verdict` is required for direct UUID retrieval. Arena authorizes
+only source belonging to the token owner, regardless of account role.
+
+Choose **Open as unsaved document** or **Save original source to a new file**.
+The extension preserves the original UTF-8 bytes, including line endings and
+the presence or absence of a final newline. If the editor cannot represent
+the exact source (for example, mixed line endings or an initial BOM), it
+offers to save the original bytes instead. If an unexpected normalization
+occurs during document creation, the editor is displayed with a warning and
+the original byte-saving option, rather than leaving an invisible document.
+The save dialog suggests the server's validated attachment name for a known
+NOCA language (or a UUID-based `.txt` fallback), and existing files are
+never overwritten by this command. The extension makes no
+automatic source copies, executes no code and does not add source to the
+submission archive. An explicitly opened document is subject to normal
+VS Code editor behavior, including hot exit and user-initiated saving.
+Requests are cancellable; source retrieval honors Arena's retry delay
+(local cooldown capped at one hour) without automatic retries.
+Saved verdict snapshots remain offline.
 
 ### Saved submission results
 

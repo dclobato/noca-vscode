@@ -94,6 +94,8 @@ test('configuration UI preselects two hours, permits forever, and removes token'
   };
   extension.activate(context);
   assert.ok(commands.has('nocaArena.ranking'));
+  assert.ok(commands.has('nocaArena.retrieveSubmissionSource'));
+  assert.ok(commands.has('nocaArena.retrieveSourceFromVerdict'));
   const originalFetch = global.fetch;
   global.fetch = mockArena().transport;
   try {

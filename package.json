@@ -71,6 +71,10 @@
         "title": "NOCA Arena: Look Up Submission"
       },
       {
+        "command": "nocaArena.retrieveSubmissionSource",
+        "title": "NOCA Arena: Retrieve Submission Source"
+      },
+      {
         "command": "nocaArena.openSubmission",
         "title": "NOCA Arena: Open Submission in Browser"
       },

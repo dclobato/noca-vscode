@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const TOKEN = 'noca_at_' + 'a'.repeat(43);
 const ranking = require('./fixtures/ranking.json');
 const SUBMISSION_ID = '3fafeb4a-8664-4dd0-812c-0725d90fb063';
+const source = '// olá 🧪\r\nint main() { return 0; }\r\n';
 const profile = {
   username: 'student', fullname: 'Example Student',
   avatar: { mime_type: 'image/png', data_base64: 'iVBORw0KGgo=' },
@@ -25,7 +26,7 @@ function problem(status, headers = {}) {
   return new Response(JSON.stringify({ type: 'about:blank', title: 'Mock error', status }),
     { status, headers: { 'Content-Type': 'application/problem+json', ...headers } });
 }
-function mockArena({ errorStatus, prefix = '', capabilities = ['profile:read', 'submissions:create', 'submissions:verdict', 'ranking:read'] } = {}) {
+function mockArena({ errorStatus, prefix = '', capabilities = ['profile:read', 'submissions:create', 'submissions:verdict', 'submissions:source', 'ranking:read'] } = {}) {
   const calls = [];
   const transport = async (url, options) => {
     calls.push({ url, options });
@@ -55,8 +56,19 @@ function mockArena({ errorStatus, prefix = '', capabilities = ['profile:read', '
     if (path === prefix + '/api/v1/submissions/' + SUBMISSION_ID && options.method === 'GET') {
       return capabilities.includes('submissions:verdict') ? Response.json(verdict) : problem(403);
     }
+    if (path === prefix + '/api/v1/submissions/' + SUBMISSION_ID + '/source' && options.method === 'GET') {
+      assert.equal(options.cache, 'no-store');
+      assert.equal(options.headers['Cache-Control'], 'no-store');
+      assert.equal(options.headers.Accept, 'text/plain, application/problem+json');
+      assert.equal(options.body, undefined);
+      assert.equal(new URL(url).search, '');
+      return capabilities.includes('submissions:source') ? new Response(source, { headers: {
+        'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename="submission-3fafeb4a.c"',
+        'Cache-Control': 'private, no-store'
+      } }) : problem(403);
+    }
     return problem(404);
   };
   return { transport, calls };
 }
-module.exports = { mockArena, TOKEN, SUBMISSION_ID, profile, submission, verdict, ranking };
+module.exports = { mockArena, TOKEN, SUBMISSION_ID, profile, submission, verdict, ranking, source };

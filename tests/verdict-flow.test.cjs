@@ -13,7 +13,7 @@ test('lookup uses cancellable background progress and credential reset clears re
   let cancellationRequested = false;
   let cancel, panel, opened, disposed = 0;
   let savedItems;
-  const notices = [], reports = [], calls = [];
+  const notices = [], reports = [], calls = [], sourceActions = [];
   const fake = {
     ProgressLocation: { Notification: 15 }, ViewColumn: { Active: 1 },
     Uri: { parse: s => s },
@@ -32,6 +32,7 @@ test('lookup uses cancellable background progress and credential reset clears re
         else assert.equal(column.preserveFocus, true);
         assert.equal(opts.enableScripts, false);
         assert.deepEqual(opts.localResourceRoots, []);
+        assert.deepEqual(opts.enableCommandUris, type === 'nocaArena.savedVerdict' ? undefined : ['nocaArena.retrieveSourceFromVerdict']);
         let onDispose;
         panel = { title, webview: {}, reveal() {}, onDidDispose(fn) { onDispose = fn; },
           dispose() { disposed++; onDispose(); } };
@@ -63,7 +64,7 @@ test('lookup uses cancellable background progress and credential reset clears re
     calls.push({ url, method: options.method });
     return response(options);
   };
-  const flow = new Verdicts(() => server, async () => current);
+  const flow = new Verdicts(() => server, async () => current, async (id, bound) => sourceActions.push({ id, bound }));
   try {
     await flow.lookup();
     assert.equal(panel.title, 'Arena #1234: AC');
@@ -71,7 +72,17 @@ test('lookup uses cancellable background progress and credential reset clears re
     assert.deepEqual(reports, ['AC — Accepted']);
     assert.deepEqual(calls, [{ url: server + '/api/v1/submissions/' + SUBMISSION_ID, method: 'GET' }]);
     assert.ok(notices[0].actions.includes('Open in Arena'));
+    assert.ok(notices[0].actions.includes('Retrieve submission source'));
+    const handle = JSON.parse(decodeURIComponent(panel.webview.html.match(/command:nocaArena.retrieveSourceFromVerdict\?([^"]+)/)[1]))[0];
+    assert.notEqual(handle, SUBMISSION_ID);
+    assert.equal(panel.webview.html.includes(TOKEN), false);
+    await flow.sourceFromPanel(SUBMISSION_ID);
+    assert.equal(sourceActions.length, 0);
+    await flow.sourceFromPanel(handle);
+    assert.deepEqual(sourceActions, [{ id: SUBMISSION_ID, bound: credential }]);
     flow.reset();
+    await flow.sourceFromPanel(handle);
+    assert.equal(sourceActions.length, 1);
     assert.equal(disposed, 1);
     await flow.open();
     assert.equal(opened, server + '/submissions/' + SUBMISSION_ID);
@@ -127,6 +138,8 @@ test('lookup uses cancellable background progress and credential reset clears re
     response = async () => Response.json(replacement);
     await flow.lookup();
     assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')).details, replacement);
+    const replacementHandle = JSON.parse(decodeURIComponent(panel.webview.html.match(/command:nocaArena.retrieveSourceFromVerdict\?([^"]+)/)[1]))[0];
+    assert.notEqual(replacementHandle, handle);
     const held = { ...verdict, status: 'JUDGING', verdict: null, held: true };
     response = async () => Response.json(held);
     const countBeforeHeld = calls.length;
@@ -134,6 +147,10 @@ test('lookup uses cancellable background progress and credential reset clears re
     assert.equal(calls.length, countBeforeHeld + 1);
     assert.equal(panel.title, 'Arena #1234: HELD');
     assert.match(panel.webview.html, /administrator repair/);
+    const heldHandle = JSON.parse(decodeURIComponent(panel.webview.html.match(/command:nocaArena.retrieveSourceFromVerdict\?([^"]+)/)[1]))[0];
+    assert.equal(heldHandle, replacementHandle);
+    await flow.sourceFromPanel(replacementHandle);
+    assert.equal(sourceActions.length, 2);
     assert.match(notices.at(-1).message, /Automatic tracking stopped/);
     assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')).details, held);
     fake.workspace.isTrusted = false;
@@ -154,6 +171,7 @@ test('lookup uses cancellable background progress and credential reset clears re
     assert.match(panel.webview.html, /Saved result/);
     assert.match(panel.webview.html, /Local snapshot, not a live query/);
     assert.match(panel.webview.html, /Recorded status: JUDGING/);
+    assert.doesNotMatch(panel.webview.html, /retrieveSourceFromVerdict/);
     assert.equal(calls.length, countBeforeOffline);
     const savedPanel = panel;
     flow.reset();

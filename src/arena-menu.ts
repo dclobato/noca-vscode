@@ -7,6 +7,7 @@ const MENU: MenuItem[] = [
     label: "Arena", children: [
       { label: "Problems", icon: "list-unordered", command: "nocaArena.problems" },
       { label: "Look Up Submission", icon: "search", command: "nocaArena.lookupSubmission" },
+      { label: "Retrieve Submission Source", icon: "file-code", command: "nocaArena.retrieveSubmissionSource" },
       { label: "Open Submission in Browser", icon: "link-external", command: "nocaArena.openSubmission" },
       { label: "My Profile", icon: "account", command: "nocaArena.validateToken" },
       { label: "My Ranking", icon: "graph", command: "nocaArena.ranking" }

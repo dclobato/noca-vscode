@@ -11,12 +11,13 @@ instance. Other operations are implemented in NOCA independently.
 | [NOCA #114](https://git.lobato.org:10880/dclobato/noca/issues/114) | GET /api/v1/ranking/me | ranking:read | 200, personal ranking |
 | [NOCA #112](https://git.lobato.org:10880/dclobato/noca/issues/112) | POST /api/v1/problems/{arena_number}/submissions | submissions:create | 201, submission + Location |
 | [NOCA #113](https://git.lobato.org:10880/dclobato/noca/issues/113) | GET /api/v1/submissions/{submission_id} | submissions:verdict | 200, judgment details |
+| [NOCA #413](https://git.lobato.org:10880/dclobato/noca/issues/413) | GET /api/v1/submissions/{submission_id}/source | submissions:source | 200, original UTF-8 text |
 | [NOCA #110](https://git.lobato.org:10880/dclobato/noca/issues/110) | GET /api/v1/problems | problems:search | 200, paginated problems |
 | [NOCA #111](https://git.lobato.org:10880/dclobato/noca/issues/111) | GET /api/v1/problems/{arena_number}/package | problems:package | 200, ZIP |
 | [NOCA #415](https://git.lobato.org:10880/dclobato/noca/issues/415) | GET /api/v1/problem-sets | problem_sets:list | 200, paginated sets |
 | [NOCA #416](https://git.lobato.org:10880/dclobato/noca/issues/416) | GET /api/v1/problem-sets/{problem_set_id}/problems | problem_sets:problems | 200, paginated problems |
 
-The profile, personal ranking, submission, verdict, catalogue and package operations have client methods in
+The profile, personal ranking, submission, verdict, original source, catalogue and package operations have client methods in
 [src/api-contract.ts](../src/api-contract.ts) and [src/api-client.ts](../src/api-client.ts).
 The catalogue and competitor package use the actual REST client directly. The
 remaining operations are recorded for later destination selection work.
@@ -88,6 +89,39 @@ contents. No POST is retried automatically. NOCA #112 preserves the
 original response for 24 hours for the same account, key and payload, and
 returns 409 for conflicting payloads. A network error does not establish
 whether a submission was created.
+
+## Original submission source (#413)
+
+Use the UUID from Arena to call `GET /api/v1/submissions/{submission_id}/source`
+with the independent `submissions:source` capability. This operation sends
+no query or body and never needs a profile or verdict request. The backend
+authorizes only the owner, including for staff. HTTP 200 is
+`text/plain; charset=utf-8`, with a canonical attachment name and
+`Cache-Control: private, no-store`; the payload is not JSON or Base64.
+
+Decode strictly as UTF-8, retaining an initial BOM and every line ending;
+retain the original bytes for explicit saving. The client bounds the body
+to 16 MiB (above the current submission limit to accommodate historical
+source). Accept only the documented quoted UUID-bound filename with a safe
+ASCII alphanumeric extension, falling back to `submission-<uuid-prefix>.txt`
+otherwise, including unknown or potentially unsafe suffixes not in the NOCA
+language catalogue. Never treat server filenames as paths. No implicit writes, HTTP
+cache, source archive or logging are used. A user-selected local file is
+created exclusively, without overwrite; remove a failed partial write if
+the destination is still the newly created file. Known unsupported text
+model representations (BOM, mixed line endings, bare CR) go directly to the
+exact byte-saving option. Once the authorized user explicitly hands source
+to a native editor, the document is revealed even if credentials change
+during document creation; an unexpected normalization is reported and exact
+byte saving is offered. VS Code may manage its own unsaved editor state normally.
+
+HTTP 401, 403, 404, 422, 429 and 503 are handled without disclosing the error
+body; 404 is treated alike for missing or inaccessible submissions. Explicit
+retry respects `Retry-After` (seconds or HTTP date), with a one-hour cap
+on the client's local cooldown. Credential or server changes cancel
+in-flight retrieval and prevent stale results from being handed to an editor
+or file. The live verdict action is bound to the originating panel,
+credential and UUID; offline verdict archives never fetch source.
 
 ## Verdicts
 

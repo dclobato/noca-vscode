@@ -86,7 +86,7 @@ export interface SavedSnapshot {
   legacy: boolean;
 }
 
-export function renderVerdict(result: Submission | SubmissionDetails, rejudged = false, saved?: SavedSnapshot): string {
+export function renderVerdict(result: Submission | SubmissionDetails, rejudged = false, saved?: SavedSnapshot, sourceAction?: string): string {
   const d = "judgment_id" in result ? result : undefined;
   const c = d?.failed_test_case ?? null;
   const checker = d?.checker_feedback ?? null;
@@ -217,5 +217,5 @@ ${row("Language", result.language_id)}${row("Destination", result.problem_set_id
 ${row("Submitted (UTC)", dateLabel(result.submitted_at))}${row("Started (UTC)", dateLabel(d?.started_at ?? null))}
 ${row("Finished (UTC)", dateLabel(d?.finished_at ?? null))}
 ${row("Source filename", d?.source_filename ?? null)}${row("Source size", d?.source_size_bytes ?? null, " bytes")}
-</dl></section></main></body></html>`;
+</dl>${!saved && sourceAction ? `<p><a href="command:nocaArena.retrieveSourceFromVerdict?${escape(encodeURIComponent(JSON.stringify([sourceAction])))}">Retrieve submission source</a> · Requires submissions:source.</p>` : ""}</section></main></body></html>`;
 }

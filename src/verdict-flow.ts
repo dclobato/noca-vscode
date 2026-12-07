@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { randomUUID } from "node:crypto";
 import { ArenaClient, ArenaError } from "./api-client";
 import { Credential, normalizeServer } from "./credentials";
 import { Submission, SubmissionDetails } from "./api-contract";
@@ -12,6 +13,7 @@ const COPY = "Copy submission ID";
 const OPEN = "Open in Arena";
 const DETAILS = "Show details";
 const SAVED = "Open saved result";
+const SOURCE = "Retrieve submission source";
 
 function localTimestamp(iso: string): string {
   const d = new Date(iso);
@@ -33,13 +35,27 @@ function submissionItem(record: SavedSubmissionSummary): SubmissionItem {
 export class Verdicts implements vscode.Disposable {
   private readonly active = new Map<string, AbortController>();
   private readonly panels = new Map<string, vscode.WebviewPanel>();
+  private readonly sourceActions = new Map<string, { handle: string; credential: Credential }>();
   private readonly savedPanels = new Map<string, vscode.WebviewPanel>();
   private readonly latestRun = new Map<string, AbortController>();
   private readonly lastJudgment = new Map<string, string>();
   private generation = 0;
   private disposed = false;
   constructor(private readonly configured: () => string | undefined,
-    private readonly readCredential: () => Promise<Credential | undefined>) {}
+    private readonly readCredential: () => Promise<Credential | undefined>,
+    private readonly retrieveSource?: (id: string, credential: Credential) => Promise<void>) {}
+
+  /** Only a currently displayed live panel can supply a contextual action. */
+  async sourceFromPanel(handle: unknown): Promise<void> {
+    if (typeof handle !== "string" || !this.retrieveSource) { return; }
+    for (const [id, action] of this.sourceActions) {
+      if (action.handle !== handle) { continue; }
+      if (await this.same(action.credential) && this.sourceActions.get(id) === action) {
+        await this.retrieveSource(id, action.credential);
+      }
+      return;
+    }
+  }
 
   private async same(expected: Credential): Promise<boolean> {
     if (this.disposed || (expected.expiresAt !== null && expected.expiresAt <= Date.now())) { return false; }
@@ -123,18 +139,26 @@ export class Verdicts implements vscode.Disposable {
     await vscode.env.openExternal(vscode.Uri.parse(normalizeServer(server) + "/submissions/" + id));
   }
 
-  private show(result: SubmissionDetails, rejudged: boolean): void {
+  private show(result: SubmissionDetails, rejudged: boolean, credential: Credential): void {
     const id = result.submission_id.toLowerCase();
     let panel = this.panels.get(id);
     if (!panel) {
       panel = vscode.window.createWebviewPanel("nocaArena.verdict", `Arena #${result.arena_number}: ${result.held ? "HELD" : result.verdict ?? result.status}`,
-        { viewColumn: vscode.ViewColumn.Active, preserveFocus: true }, { enableScripts: false, localResourceRoots: [] });
+        { viewColumn: vscode.ViewColumn.Active, preserveFocus: true }, { enableScripts: false, localResourceRoots: [],
+          enableCommandUris: this.retrieveSource ? ["nocaArena.retrieveSourceFromVerdict"] : false });
       const created = panel;
       this.panels.set(id, panel);
-      panel.onDidDispose(() => { if (this.panels.get(id) === created) { this.panels.delete(id); } });
+      panel.onDidDispose(() => {
+        if (this.panels.get(id) === created) { this.panels.delete(id); this.sourceActions.delete(id); }
+      });
     }
     panel.title = `Arena #${result.arena_number}: ${result.held ? "HELD" : result.verdict ?? result.status}`;
-    panel.webview.html = renderVerdict(result, rejudged);
+    const previous = this.sourceActions.get(id);
+    const action = this.retrieveSource ? (previous &&
+      previous.credential.server === credential.server && previous.credential.token === credential.token &&
+      previous.credential.expiresAt === credential.expiresAt ? previous : { handle: randomUUID(), credential }) : undefined;
+    if (action) { this.sourceActions.set(id, action); }
+    panel.webview.html = renderVerdict(result, rejudged, undefined, action?.handle);
     panel.reveal(undefined, true);
   }
 
@@ -186,7 +210,7 @@ export class Verdicts implements vscode.Disposable {
               latest = result;
               rejudged ||= newJudgment;
               progress.report({ message: (newJudgment ? "New judgment: " : "") + resultLabel(result) });
-              if (this.panels.has(id)) { this.show(result, rejudged); }
+              if (this.panels.has(id)) { this.show(result, rejudged, credential); }
             },
             onRetry: status => progress.report({ message: status === 429
               ? "Rate limited — waiting before next check" : "Arena temporarily unavailable — waiting before next check" })
@@ -195,7 +219,7 @@ export class Verdicts implements vscode.Disposable {
       });
       if (!await valid() || this.latestRun.get(id) !== controller) { return; }
       if ((outcome === "complete" || outcome === "held") && latest) {
-        this.show(latest, rejudged);
+        this.show(latest, rejudged, credential);
         message = `Arena submission #${latest.arena_number}: ${resultLabel(latest)}.`;
         if (outcome === "held") { message += " Automatic tracking stopped. Look up its UUID after repair."; }
       } else {
@@ -217,6 +241,7 @@ export class Verdicts implements vscode.Disposable {
     if (!await valid()) { return; }
     const detail = latest;
     const actions = detail ? [DETAILS, COPY, OPEN] : [COPY, OPEN];
+    if (detail && this.retrieveSource) { actions.push(SOURCE); }
     if (archivePath && !archiveWarning) { message += " Submission record saved in the workspace."; actions.push(SAVED); }
     void vscode.window.showInformationMessage(message, ...actions).then(async choice => {
       if (choice === SAVED && archivePath && workspaceDirectory) {
@@ -226,7 +251,8 @@ export class Verdicts implements vscode.Disposable {
       if (!await valid()) { return; }
       if (choice === COPY) { await vscode.env.clipboard.writeText(id); }
       if (choice === OPEN) { await this.openPage(credential.server, id); }
-      if (choice === DETAILS && detail && this.latestRun.get(id) === controller) { this.show(detail, rejudged); }
+      if (choice === DETAILS && detail && this.latestRun.get(id) === controller) { this.show(detail, rejudged, credential); }
+      if (choice === SOURCE && detail && this.retrieveSource) { await this.retrieveSource(id, credential); }
     }).then(undefined, () => undefined);
   }
 
@@ -236,6 +262,7 @@ export class Verdicts implements vscode.Disposable {
     this.active.clear();
     this.latestRun.clear();
     this.lastJudgment.clear();
+    this.sourceActions.clear();
     for (const panel of [...this.panels.values()]) { panel.dispose(); }
     this.panels.clear();
   }

@@ -36,6 +36,13 @@ export interface CreateSubmission {
   problem_set_id?: string | null;
 }
 
+/** Original UTF-8 payload and safe attachment name from NOCA #413. */
+export interface SubmissionSource {
+  filename: string;
+  text: string;
+  bytes: Uint8Array;
+}
+
 export type JudgmentStatus = "QUEUED" | "DISPATCHED" | "JUDGING" | "DONE" | "FAILED" | "SUPERSEDED";
 export type Verdict = "AC" | "PE" | "WA" | "TLE" | "MLE" | "OLE" | "RE" | "CE";
 
