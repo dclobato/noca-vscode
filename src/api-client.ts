@@ -1,4 +1,5 @@
 import { CreateSubmission, ProblemPage, ProblemQuery, Profile, Submission, SubmissionDetails } from "./api-contract";
+import { isSubmissionDetails, isUuid } from "./verdict-model";
 import { Buffer } from "node:buffer";
 import { Credential, normalizeServer } from "./credentials";
 import { isProblemPage, parseProblemQuery, problemQueryString } from "./problem-query";
@@ -34,8 +35,10 @@ export class ArenaClient {
 
   private async request<T>(path: string, method: "GET" | "POST", body?: unknown,
                            idempotencyKey?: string,
-                           responseFormat?: { accept: string; timeoutMs: number; decode: (response: Response) => Promise<T> }): Promise<T> {
+                           responseFormat?: { accept: string; timeoutMs: number; decode: (response: Response) => Promise<T> },
+                           signal?: AbortSignal): Promise<T> {
     const credential = await this.credential();
+    if (signal?.aborted) { throw new ArenaError("Arena request cancelled."); }
     if (!credential || credential.server !== this.server || (credential.expiresAt !== null && credential.expiresAt <= Date.now())) {
       throw new ArenaError("Configure a valid local Arena token for this server.");
     }
@@ -46,6 +49,9 @@ export class ArenaClient {
     if (body !== undefined) { headers["Content-Type"] = "application/json"; }
     if (idempotencyKey) { headers["Idempotency-Key"] = idempotencyKey; }
     const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    if (signal?.aborted) { abort(); }
     const timeout = setTimeout(() => controller.abort(), responseFormat?.timeoutMs ?? 15000);
     try {
       let response: Response;
@@ -65,7 +71,7 @@ export class ArenaClient {
       if (responseFormat) { return await responseFormat.decode(response); }
       try { return await response.json() as T; }
       catch { throw new ArenaError("Arena returned an invalid JSON response."); }
-    } finally { clearTimeout(timeout); }
+    } finally { clearTimeout(timeout); signal?.removeEventListener("abort", abort); }
   }
 
   getProfile(): Promise<Profile> {
@@ -112,14 +118,12 @@ export class ArenaClient {
     });
   }
 
-  getSubmission(submissionId: string): Promise<SubmissionDetails> {
-    if (!isUuid(submissionId)) { return Promise.reject(new ArenaError("Invalid submission ID.")); }
-    return this.request(`/submissions/${submissionId}`, "GET");
+  async getSubmission(submissionId: string, signal?: AbortSignal): Promise<SubmissionDetails> {
+    if (!isUuid(submissionId)) { throw new ArenaError("Invalid submission ID."); }
+    const result = await this.request<unknown>(`/submissions/${submissionId}`, "GET", undefined, undefined, undefined, signal);
+    if (!isSubmissionDetails(result, submissionId)) { throw new ArenaError("Arena returned an unexpected verdict response."); }
+    return result;
   }
-}
-
-function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
 const MAX_PACKAGE_BYTES = 256 * 1024 * 1024;

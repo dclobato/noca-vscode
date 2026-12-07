@@ -11,8 +11,10 @@ leaving the editor.
 > instance, and catalogue search has been tested against NOCA #110. The
 > statement preview and workspace preparation use the tested #111 package.
 > Workspace preparation imports public files into a new local folder.
-> Free-practice submission UI is implemented against NOCA #112; live
-> validation and verdict tracking are next.
+> Free-practice submission and background verdict tracking are implemented
+> against NOCA #112 and #113. Submission tracking and browser navigation
+> were exercised on a live Arena; the local submission archive is covered
+> by fixture-based tests.
 
 ## Features
 
@@ -32,13 +34,13 @@ the same TypeScript extension. macOS is also a planned desktop target.
 The extension does not run an online judge locally. NOCA's existing AutoJudge
 infrastructure evaluates each submission.
 
-## Planned workflow
+## Workflow
 
-Configure a token now; the submission workflow will be available once the Arena operations are implemented:
+Use an Arena server that supports the required operations:
 
 1. Generate a dedicated token in your Arena profile, with the capabilities to
    read your profile, submit solutions and read your own submission verdicts,
-   as they become available.
+   plus the catalogue/package capabilities for browsing and submitting.
 2. Open the Command Palette (Ctrl+Shift+P) in VS Code and run **NOCA Arena:
    Configure or Replace Token**. Enter your server URL, choose how long to keep
    the token locally (2 hours by default, other durations or until manually
@@ -58,7 +60,7 @@ Status: Judging...
 
 ✓ Accepted
 Time: 42 ms
-Memory: 3.2 MiB
+Memory: 3277 kB
 ```
 
 ## Problem catalogue
@@ -126,14 +128,59 @@ free-practice languages and confirms the file, problem, language and destination
 before sending exactly the displayed editor contents. The token needs
 `problems:package` and `submissions:create`; class submissions are separate.
 
-A successful response displays the submission UUID, with a copy action.
+A successful response displays the submission UUID, with a copy action, and
+starts verdict tracking in the background.
 If the outcome is uncertain, the extension does not retry automatically:
 use **NOCA Arena: Retry Pending Submission** to send the same snapshot and
-idempotency key. The encrypted local retry record holds only identifiers and
-hashes, not code. In the same session the original snapshot is kept in memory;
+idempotency key. The encrypted local retry record holds identifiers,
+hashes and the originating workspace path when available, not code. In the same session the original snapshot is kept in memory;
 after a restart reopen the exact original contents to retry. An expired
 (24-hour) retry key or changed/expired local credential cannot be reused.
 A new submission requires explicitly resolving or discarding a pending record.
+
+## Verdict tracking and previous submissions
+
+The token needs the independent `submissions:verdict` capability. After a
+successful submission (including an idempotent retry), Arena is queried by
+submission UUID after two seconds. The interval increases progressively up
+to 30 seconds; rate limits and temporary unavailability respect
+`Retry-After`. The notification is cancellable and does not block editing
+or new submissions. Waiting stops after five minutes, on a local credential
+change/removal/expiry, or when the current judgment is done or fails
+operationally. Stopping the wait never cancels the server submission.
+
+The result opens in a read-only editor tab showing the submission UUID and
+current judgment ID, status/verdict, timestamps, language, destination,
+resource metrics in ms/kB and the available compilation/stopping-case
+feedback. A replacement judgment has a different ID; tracking follows it
+rather than treating a superseded judgment as a verdict. The side-by-side
+output comparison reproduces only the limited view supplied by Arena,
+including whitespace, independent line numbering, omitted lines and
+unavailable-reference notices. No comparison is computed locally.
+
+Use **NOCA Arena: Look Up Submission** to query a UUID again, including
+after timeout, disconnection or rejudgment. **NOCA Arena: Open Submission
+in Browser** opens the web detail page by UUID (browser login may be
+required). Both commands are also in the Arena sidebar. Removing or
+replacing the token closes locally displayed verdict information.
+
+### Saved submission results
+
+When submitting a file inside a trusted local workspace, the extension
+automatically saves a JSON record under the originating workspace's
+`.noca-arena/submissions/<submission-uuid>.json`. The original receipt is
+saved before polling, so the UUID remains available even if the editor is
+closed or the wait is cancelled. The final (or latest available) judgment
+updates that same record, and each different submission has its own file.
+An explicit lookup of a previously archived UUID also updates its record
+in the open workspace. The result notification offers **Open saved result**.
+
+The archive retains server-provided diagnostics and comparison excerpts
+so they can be reviewed later. It never includes the token, source code or
+unknown response fields. New archive directories are Git-ignored by
+default. These files intentionally remain on disk after token removal;
+do not share them or leave them on a shared computer. No archive is
+created for an untitled solution or a file outside a trusted local workspace.
 
 ## Architecture
 
@@ -268,6 +315,12 @@ noca-vscode/
 │   ├── local-statement.ts # Restore local statement tabs
 │   ├── submission-plan.ts # Languages, payload and retry record
 │   ├── submission-flow.ts # Submission commands and confirmations
+│   ├── verdict-flow.ts    # Background tracking and verdict commands
+│   ├── verdict-model.ts   # Validated wire model and labels
+│   ├── verdict-poll.ts    # Cancellable polling and backoff
+│   ├── verdict-view.ts    # Read-only diagnostics and bounded diff
+│   ├── submission-archive.ts # Versioned result JSON
+│   ├── workspace-archive.ts  # Origin workspace validation
 │   ├── workspace-flow.ts # Folder/language picker and editor setup
 │   └── statement-view.ts # Statement webview shell
 ├── media/            # Renderer scripts and generated offline assets

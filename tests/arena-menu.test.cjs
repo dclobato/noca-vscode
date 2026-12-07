@@ -22,4 +22,6 @@ test('NOCA sidebar includes registered commands and groups', () => {
   for (const action of actions) { assert.ok(commands.has(action.command.command)); }
   assert.ok(actions.some(action => action.command.command === 'nocaArena.submitSolution'));
   assert.ok(actions.some(action => action.command.command === 'nocaArena.problems'));
+  assert.ok(actions.some(action => action.command.command === 'nocaArena.lookupSubmission'));
+  assert.ok(actions.some(action => action.command.command === 'nocaArena.openSubmission'));
 });

@@ -48,7 +48,8 @@ The server revalidates all eligibility at submission time.
 
 Generate an idempotency UUID for each intended submission. The extension
 records the key in SecretStorage before POST, together with the exact source
-hash, problem number, language, token-binding hash, and creation time. It does
+hash, problem number, language, token-binding hash, creation time and
+originating workspace path when available. It does
 not persist source code. In the current session retry uses the original
 in-memory snapshot; after restart it requires the exact original editor
 contents. No POST is retried automatically. NOCA #112 preserves the
@@ -62,11 +63,22 @@ The initial response is QUEUED with a null verdict. The selected judgment may
 be QUEUED, DISPATCHED, JUDGING, DONE, FAILED or SUPERSEDED. DONE has the official
 verdict when available (AC, PE, WA, TLE, MLE, OLE, RE, CE); FAILED indicates an
 operational failure, not a competitor verdict. A rejudgment changes judgment_id,
-not submission_id. The planned polling UI should start at two seconds, increase
-the interval for long-running judgments, respect Retry-After and stop on local
-credential expiry/removal. The API returns permitted diagnostics and a bounded
+not submission_id. If no judgment exists yet, judgment_id is null and status is QUEUED.
+The polling UI starts after two seconds for new submissions (immediately for
+an explicit lookup), increases the interval up to 30 seconds, respects
+Retry-After (seconds or HTTP date) on 429/503, and stops on local credential
+expiry/removal/replacement or after five minutes. DONE and FAILED end tracking;
+SUPERSEDED waits for the next current judgment. No server cancellation or
+source recovery is implied by stopping the local wait. The API returns permitted diagnostics and a bounded
 diff; render the server-provided view model without reconstructing private cases.
 Timing is milliseconds and memory is kilobytes as specified by #113.
+For submissions originating in a trusted local workspace, the receipt is
+archived by UUID in `.noca-arena/submissions/` and the latest known details
+replace that record when tracking stops. A later authenticated lookup of the
+same archived UUID updates the existing record. Only explicitly recognized
+wire fields are written, preserving the authorized bounded feedback and
+never retaining credentials or source code. Archives are excluded from Git
+by default and deliberately persist after token removal.
 
 ## Errors and mocks
 
@@ -83,8 +95,9 @@ Run `npm test` for credential lifecycle tests and the injectable Fetch mock in
 [tests/mock-arena.cjs](../tests/mock-arena.cjs). It exercises success fixtures
 and configurable RFC 9457 errors without network traffic or real credentials.
 It is test-only, not an alternate API mode available to installed extensions.
-Real profile, catalogue and package integration have been validated; the
-submission UI still requires end-to-end validation, and verdict tracking is planned.
+Real profile, catalogue, package and submission integration have been
+validated. Verdict tracking and opening a submission in the browser by UUID
+were exercised on a real Arena; the local archive is covered by fixture tests.
 
 
 ## Competitor package rendering (#111)

@@ -61,6 +61,14 @@
       {
         "command": "nocaArena.retrySubmission",
         "title": "NOCA Arena: Retry Pending Submission"
+      },
+      {
+        "command": "nocaArena.lookupSubmission",
+        "title": "NOCA Arena: Look Up Submission"
+      },
+      {
+        "command": "nocaArena.openSubmission",
+        "title": "NOCA Arena: Open Submission in Browser"
       }
     ],
     "configuration": {

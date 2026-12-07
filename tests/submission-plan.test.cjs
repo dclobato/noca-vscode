@@ -39,13 +39,15 @@ test('pending retry survives restart, retains key and hash but never saves sourc
   let now = 100000;
   const source = 'print("an unsaved solution")\n';
   const body = submissionBody('python3', source);
-  const attempt = makePending(credential, 1234, 'solution.py', body, now);
+  const root = require('node:path').resolve('workspace');
+  const attempt = makePending(credential, 1234, 'solution.py', body, now, root);
   const store = new PendingSubmissionStore(secrets, () => now);
   await store.save(attempt);
   assert.ok(!memory.get(PENDING_KEY).includes(source));
   assert.ok(!memory.get(PENDING_KEY).includes(credential.token));
   const reopened = new PendingSubmissionStore(secrets, () => now);
   assert.deepEqual(await reopened.get(credential), attempt);
+  assert.equal((await reopened.get(credential)).workspaceDirectory, root);
   assert.equal(matchesSource(attempt, source), true);
   assert.equal(matchesSource(attempt, source + '\n'), false);
   now += 24 * 3600000;

@@ -1,8 +1,10 @@
 import * as vscode from "vscode";
 import { basename, dirname } from "node:path";
 import { ArenaClient, ArenaError } from "./api-client";
+import { Submission } from "./api-contract";
 import { Credential, normalizeServer } from "./credentials";
 import { LocalProblem, readLocalAssociation } from "./local-problem";
+import { sourceWorkspace } from "./workspace-archive";
 import { readSubmissionContext } from "./problem-package";
 import { freePracticeLanguages, makePending, matchesSource, mayHaveBeenSubmitted,
   PendingSubmission, PendingSubmissionStore, problemNumber, submissionBody } from "./submission-plan";
@@ -18,7 +20,8 @@ export class Submissions implements vscode.Disposable {
 
   constructor(private readonly configured: () => string | undefined,
     private readonly readCredential: () => Promise<Credential | undefined>,
-    private readonly pendingStore: PendingSubmissionStore) {}
+    private readonly pendingStore: PendingSubmissionStore,
+    private readonly onRegistered?: (submission: Submission, credential: Credential, workspaceDirectory?: string) => void) {}
 
   async submit(document?: vscode.TextDocument, expected?: LocalProblem): Promise<void> {
     await this.run(async () => {
@@ -89,18 +92,19 @@ export class Submissions implements vscode.Disposable {
       // confirmed snapshot is the only source sent, including unsaved edits.
       const source = doc.getText();
       const body = submissionBody(languageId, source);
+      const workspaceDirectory = await sourceWorkspace(doc);
       const assignmentWarning = context.problem_sets.length
         ? "\nImportant: this free-practice submission will not count toward the associated class assignments."
         : "";
       const answer = await vscode.window.showInformationMessage(
         `Submit ${filename} to Arena problem #${arenaNumber}?`,
-        { modal: true, detail: `${context.title}\nServer: ${credential.server}\nLanguage: ${body.language_id}\nDestination: Free practice${assignmentWarning}${doc.isDirty || doc.isUntitled ? "\nIncludes unsaved editor contents." : ""}` },
+        { modal: true, detail: `${context.title}\nServer: ${credential.server}\nLanguage: ${body.language_id}\nDestination: Free practice${assignmentWarning}${workspaceDirectory ? "\nThe submission result will be saved in the local workspace." : ""}${doc.isDirty || doc.isUntitled ? "\nIncludes unsaved editor contents." : ""}` },
         SUBMIT);
       if (answer !== SUBMIT) { return; }
       if (!await this.sameCredential(credential)) { throw new ArenaError("The local Arena credential changed or expired."); }
       const pendingBeforeSend = await this.pendingStore.get(credential);
       if (pendingBeforeSend) { throw new ArenaError("Another submission is pending. Use Retry Pending Submission before sending another."); }
-      const attempt = makePending(credential, arenaNumber, filename, body);
+      const attempt = makePending(credential, arenaNumber, filename, body, Date.now(), workspaceDirectory);
       await this.pendingStore.save(attempt);
       this.snapshot = { key: attempt.key, source };
       await this.send(credential, attempt, source, false);
@@ -145,6 +149,7 @@ export class Submissions implements vscode.Disposable {
       await this.pendingStore.clear(attempt.key);
       this.snapshot = undefined;
       if (await this.sameCredential(credential)) {
+        this.onRegistered?.(result, credential, attempt.workspaceDirectory);
         void vscode.window.showInformationMessage(
           `Arena submission registered: ${result.submission_id} (${result.status}).`, "Copy submission ID")
           .then(async choice => { if (choice === "Copy submission ID") { await vscode.env.clipboard.writeText(result.submission_id); } })

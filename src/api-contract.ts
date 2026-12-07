@@ -62,7 +62,7 @@ export interface FailedTestCase {
 }
 
 export interface SubmissionDetails extends Submission {
-  judgment_id: string;
+  judgment_id: string | null;
   started_at: string | null;
   finished_at: string | null;
   max_wall_time_ms: number | null;

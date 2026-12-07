@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { ArenaError } from "./api-client";
 import { CreateSubmission } from "./api-contract";
@@ -52,6 +53,7 @@ export interface PendingSubmission {
   languageId: string;
   filename: string;
   sourceHash: string;
+  workspaceDirectory?: string;
 }
 
 function credentialHash(credential: Credential): string {
@@ -59,10 +61,10 @@ function credentialHash(credential: Credential): string {
 }
 
 export function makePending(credential: Credential, arenaNumber: number, filename: string,
-  body: CreateSubmission, now = Date.now()): PendingSubmission {
+  body: CreateSubmission, now = Date.now(), workspaceDirectory?: string): PendingSubmission {
   return { key: randomUUID(), server: credential.server, credentialHash: credentialHash(credential),
     createdAt: now, arenaNumber, languageId: body.language_id, filename,
-    sourceHash: sha256(body.source_code) };
+    sourceHash: sha256(body.source_code), ...(workspaceDirectory ? { workspaceDirectory } : {}) };
 }
 
 export function matchesSource(pending: PendingSubmission, source: string): boolean {
@@ -80,7 +82,8 @@ function validPending(record: PendingSubmission, credential: Credential, now: nu
     Number.isSafeInteger(record.createdAt) && record.createdAt <= now && now - record.createdAt < RETRY_WINDOW_MS &&
     Number.isSafeInteger(record.arenaNumber) && record.arenaNumber > 0 &&
     typeof record.languageId === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(record.languageId) &&
-    typeof record.filename === "string" && typeof record.sourceHash === "string" && /^[a-f0-9]{64}$/.test(record.sourceHash);
+    typeof record.filename === "string" && (record.workspaceDirectory === undefined ||
+      (typeof record.workspaceDirectory === "string" && isAbsolute(record.workspaceDirectory))) && typeof record.sourceHash === "string" && /^[a-f0-9]{64}$/.test(record.sourceHash);
 }
 
 /** Persist only hashes and identifiers, never source code; keep the retry key before the POST. */
