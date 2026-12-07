@@ -20,6 +20,7 @@ test('configuration UI preselects two hours, permits forever, and removes token'
     ConfigurationTarget: { Global: 1 },
     window: {
       createStatusBarItem: () => status,
+      registerTreeDataProvider: () => ({ dispose() {} }),
       createWebviewPanel(_id, _title, _column, options) {
         assert.equal(options.enableScripts, false);
         assert.deepEqual(options.localResourceRoots, []);

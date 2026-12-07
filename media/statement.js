@@ -22,6 +22,20 @@
   const refreshButton = byId('refresh-context');
   if (refreshButton && typeof acquireVsCodeApi === 'function') {
     const vscode = acquireVsCodeApi();
+    const submitButton = byId('submit-solution');
+    if (submitButton) {
+      submitButton.addEventListener('click', () => {
+        submitButton.disabled = true;
+        byId('submission-status').textContent = 'Preparing submission…';
+        vscode.postMessage({ type: 'submitWorkspaceSolution' });
+      });
+      window.addEventListener('message', event => {
+        const message = event.data;
+        if (!message || message.type !== 'submissionStatus') return;
+        byId('submission-status').textContent = message.message || '';
+        submitButton.disabled = false;
+      });
+    }
     refreshButton.addEventListener('click', () => {
       refreshButton.disabled = true;
       byId('context-status').textContent = 'Updating Arena context…';

@@ -87,8 +87,9 @@ test('refresh older workspace with full assignment snapshot and keep the existin
   assert.equal(await fs.readFile(result.solutionPath, 'utf8'), 'my existing solution\n');
   const preview = await readLocalStatement(updated);
   const html = renderStatementView(preview, { cspSource: 'https://assets.example', nonce: 'test-nonce',
-    uri: file => 'https://assets.example/' + file }, true);
+    uri: file => 'https://assets.example/' + file }, true, true);
   assert.match(html, /Practice list/);
   assert.match(html, /Class assignments/);
   assert.match(html, /Refresh Arena Context/);
+  assert.match(html, /id="submit-solution"/);
 });

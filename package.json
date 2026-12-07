@@ -53,6 +53,14 @@
       {
         "command": "nocaArena.openWorkspaceProblem",
         "title": "NOCA Arena: Open Workspace Problem"
+      },
+      {
+        "command": "nocaArena.submitSolution",
+        "title": "NOCA Arena: Submit Solution"
+      },
+      {
+        "command": "nocaArena.retrySubmission",
+        "title": "NOCA Arena: Retry Pending Submission"
       }
     ],
     "configuration": {
@@ -65,6 +73,23 @@
           "description": "HTTPS URL of the Arena server (HTTP allowed for 10.0.0.0/8). Tokens are stored separately in SecretStorage."
         }
       }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "nocaArena",
+          "title": "NOCA Arena",
+          "icon": "media/noca-arena.svg"
+        }
+      ]
+    },
+    "views": {
+      "nocaArena": [
+        {
+          "id": "nocaArena.actions",
+          "name": "NOCA Arena"
+        }
+      ]
     }
   },
   "scripts": {

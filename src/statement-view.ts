@@ -11,7 +11,7 @@ function htmlText(text: string): string {
 }
 
 /** The package is serialized only as inert JSON, never script source or HTML. */
-export function renderStatementView(pkg: StatementPreview, assets: Assets, localWorkspace = false): string {
+export function renderStatementView(pkg: StatementPreview, assets: Assets, localWorkspace = false, hasSolution = false): string {
   const { cspSource, nonce, uri } = assets;
   const script = (path: string) => `<script nonce="${htmlText(nonce)}" src="${htmlText(uri(path))}" defer></script>`;
   const data = JSON.stringify(pkg).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
@@ -42,7 +42,9 @@ ${script("statement.js")}
     <section id="assignment-context" class="assignment-context" aria-label="Class assignments" hidden></section>
     ${localWorkspace ? `<p class="muted">Local workspace snapshot · available offline</p>
     <div class="workspace-actions"><button id="refresh-context" type="button">Refresh Arena Context</button>
-    <span id="context-status" role="status" aria-live="polite"></span></div>` : ""}
+    ${hasSolution ? '<button id="submit-solution" type="button">Submit Solution</button>' : ""}
+    <span id="context-status" role="status" aria-live="polite"></span>
+    <span id="submission-status" role="status" aria-live="polite"></span></div>` : ""}
     <div class="workspace-actions"${localWorkspace ? " hidden" : ""}>
       <button id="prepare-workspace" type="button">Prepare Workspace</button>
       <span id="workspace-status" role="status" aria-live="polite"></span>

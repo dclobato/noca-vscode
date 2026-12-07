@@ -46,9 +46,12 @@ provide current class context. No separate language endpoint is assumed.
 Never automatically select a problem set or fall back to another destination.
 The server revalidates all eligibility at submission time.
 
-Generate an idempotency UUID for each intended submission. The client accepts
-the UUID explicitly so a later user-directed retry can reuse the same key and
-identical payload; do not automatically retry POST. NOCA #112 preserves the
+Generate an idempotency UUID for each intended submission. The extension
+records the key in SecretStorage before POST, together with the exact source
+hash, problem number, language, token-binding hash, and creation time. It does
+not persist source code. In the current session retry uses the original
+in-memory snapshot; after restart it requires the exact original editor
+contents. No POST is retried automatically. NOCA #112 preserves the
 original response for 24 hours for the same account, key and payload, and
 returns 409 for conflicting payloads. A network error does not establish
 whether a submission was created.
@@ -81,7 +84,7 @@ Run `npm test` for credential lifecycle tests and the injectable Fetch mock in
 and configurable RFC 9457 errors without network traffic or real credentials.
 It is test-only, not an alternate API mode available to installed extensions.
 Real profile, catalogue and package integration have been validated; the
-submission and verdict UI are planned.
+submission UI still requires end-to-end validation, and verdict tracking is planned.
 
 
 ## Competitor package rendering (#111)

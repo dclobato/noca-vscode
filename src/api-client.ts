@@ -94,7 +94,22 @@ export class ArenaClient {
     if (!Number.isSafeInteger(arenaNumber) || arenaNumber <= 0 || !isUuid(idempotencyKey)) {
       return Promise.reject(new ArenaError("Invalid problem number or idempotency key."));
     }
-    return this.request(`/problems/${arenaNumber}/submissions`, "POST", body, idempotencyKey);
+    return this.request<Submission>(`/problems/${arenaNumber}/submissions`, "POST", body, idempotencyKey, {
+      accept: "application/json, application/problem+json", timeoutMs: 15000,
+      decode: async response => {
+        let value: Submission;
+        try { value = await response.json() as Submission; }
+        catch { throw new ArenaError("Arena returned an invalid submission response."); }
+        if (response.status !== 201 || !value || typeof value.submission_id !== "string" ||
+            !isUuid(value.submission_id) || value.arena_number !== arenaNumber ||
+            value.language_id !== body.language_id || value.problem_set_id !== (body.problem_set_id ?? null) ||
+            value.status !== "QUEUED" || value.verdict !== null || typeof value.submitted_at !== "string" ||
+            !Number.isFinite(Date.parse(value.submitted_at))) {
+          throw new ArenaError("Arena returned an unexpected submission response.");
+        }
+        return value;
+      }
+    });
   }
 
   getSubmission(submissionId: string): Promise<SubmissionDetails> {

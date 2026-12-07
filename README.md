@@ -11,7 +11,8 @@ leaving the editor.
 > instance, and catalogue search has been tested against NOCA #110. The
 > statement preview and workspace preparation use the tested #111 package.
 > Workspace preparation imports public files into a new local folder.
-> Submission and verdict UI are planned.
+> Free-practice submission UI is implemented against NOCA #112; live
+> validation and verdict tracking are next.
 
 ## Features
 
@@ -62,6 +63,9 @@ Memory: 3.2 MiB
 
 ## Problem catalogue
 
+The NOCA Arena icon in the VS Code Activity Bar opens a native action menu
+for catalogue, profile, workspace and connection commands.
+
 Run **NOCA Arena: Problems** with a token granting `problems:search`.
 The catalogue opens in a VS Code tab, with text search, advanced filters,
 server-side ordering and pagination. It displays the metadata, personal
@@ -106,6 +110,30 @@ trust a dedicated parent directory using **Workspaces: Manage Workspace Trust**
 so newly created problem folders inherit trust.
 
 
+
+## Submit a solution
+
+Click **Submit Solution** in the local statement tab, or open the solution
+file (unsaved changes are supported) and run **NOCA Arena: Submit Solution**.
+The statement button uses the associated solution buffer, even if it is not
+the active editor. The sidebar Submit Solution action also finds the associated
+solution when the statement or another webview has focus. The workspace association supplies the
+problem number and, when still allowed, its exact selected language variant.
+Unassociated files prompt for a problem number; an absent or no-longer-allowed
+language association prompts for a language. The extension
+fetches the current competitor package metadata, offers only Arena-approved
+free-practice languages and confirms the file, problem, language and destination
+before sending exactly the displayed editor contents. The token needs
+`problems:package` and `submissions:create`; class submissions are separate.
+
+A successful response displays the submission UUID, with a copy action.
+If the outcome is uncertain, the extension does not retry automatically:
+use **NOCA Arena: Retry Pending Submission** to send the same snapshot and
+idempotency key. The encrypted local retry record holds only identifiers and
+hashes, not code. In the same session the original snapshot is kept in memory;
+after a restart reopen the exact original contents to retry. An expired
+(24-hour) retry key or changed/expired local credential cannot be reused.
+A new submission requires explicitly resolving or discarding a pending record.
 
 ## Architecture
 
@@ -238,6 +266,8 @@ noca-vscode/
 │   ├── problem-workspace.ts # Safe workspace import
 │   ├── local-problem.ts # Read an existing prepared workspace
 │   ├── local-statement.ts # Restore local statement tabs
+│   ├── submission-plan.ts # Languages, payload and retry record
+│   ├── submission-flow.ts # Submission commands and confirmations
 │   ├── workspace-flow.ts # Folder/language picker and editor setup
 │   └── statement-view.ts # Statement webview shell
 ├── media/            # Renderer scripts and generated offline assets

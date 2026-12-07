@@ -44,12 +44,12 @@ td[align="right"], th[align="right"] { text-align: right; }
 .interaction-user th { color: var(--vscode-textLink-foreground); }
 
 .workspace-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-#prepare-workspace, #refresh-context { border: 1px solid transparent; padding: 7px 13px; border-radius: 4px;
+#prepare-workspace, #refresh-context, #submit-solution { border: 1px solid transparent; padding: 7px 13px; border-radius: 4px;
   font: inherit; cursor: pointer; background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-#prepare-workspace:hover:not(:disabled), #refresh-context:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
-#prepare-workspace:focus-visible, #refresh-context:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
-#prepare-workspace:disabled, #refresh-context:disabled { opacity: .5; cursor: default; }
-#workspace-status, #context-status { font-size: 12px; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
+#prepare-workspace:hover:not(:disabled), #refresh-context:hover:not(:disabled), #submit-solution:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
+#prepare-workspace:focus-visible, #refresh-context:focus-visible, #submit-solution:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+#prepare-workspace:disabled, #refresh-context:disabled, #submit-solution:disabled { opacity: .5; cursor: default; }
+#workspace-status, #context-status, #submission-status { font-size: 12px; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
 
 .assignment-context { margin-top: 18px; padding: 14px; border: 1px solid var(--vscode-panel-border);
   border-left: 3px solid var(--vscode-charts-yellow, var(--vscode-focusBorder)); border-radius: 6px;
@@ -70,3 +70,6 @@ td[align="right"], th[align="right"] { text-align: right; }
 .assignment-unsolved { color: var(--vscode-editorWarning-foreground, var(--vscode-charts-yellow)); background: transparent;
   border: 1px solid var(--vscode-editorWarning-foreground, var(--vscode-charts-yellow)); }
 .assignment-help { margin: 8px 0 0; font-size: 12px; color: var(--vscode-descriptionForeground); }
+
+#refresh-context { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+#refresh-context:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground); }
