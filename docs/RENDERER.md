@@ -71,4 +71,5 @@ Diagrams are rendered as sanitized SVG images; Mermaid uses strict settings;
 Graphviz runs in a bounded worker and retains source on failure. No package
 scripts are loaded or executed. The preview is in memory. **Prepare Workspace** explicitly downloads the
 complete ZIP again and imports its public files into a new local directory;
-no ZIP, personalized context or credentials are saved.
+no ZIP or credentials are saved. The association file retains the dated
+class assignment and free-practice snapshot so it is visible offline.

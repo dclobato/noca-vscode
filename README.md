@@ -9,7 +9,7 @@ leaving the editor.
 > Local token management, authenticated profile and the initial problem
 > catalogue UI are implemented. The profile has been tested with a real Arena
 > instance, and catalogue search has been tested against NOCA #110. The
-> statement preview uses the #111 package; its live integration is pending.
+> statement preview and workspace preparation use the tested #111 package.
 > Workspace preparation imports public files into a new local folder.
 > Submission and verdict UI are planned.
 
@@ -86,12 +86,17 @@ and filenames, including interactive transcripts and optional explanations.
 
 A small `.noca-arena.json` file associates the solution with its problem
 number, server and language ID for future submission/testing commands.
-No token or personalized `submission_context.json` is written to disk.
+The association also retains a dated snapshot of the available class assignments,
+free-practice eligibility and allowed languages. No token is written to disk,
+and the raw `submission_context.json` is not duplicated. On shared computers,
+remember that workspace files contain personalized class metadata.
 The downloaded ZIP itself is never saved. No source code is executed.
 
 When you open a prepared problem folder in a new, trusted VS Code workspace,
 the extension automatically restores the statement from the local files,
-without downloading it again. If no editor is active, it also opens the
+without downloading it again. Class assignments from the saved snapshot are
+shown prominently; **Refresh Arena Context** refreshes them and migrates older
+workspaces without altering their solution files. If no editor is active, it also opens the
 associated solution beside the statement. Run **NOCA Arena: Open Workspace
 Problem** at any time from the prepared folder or its solution file.
 The local preview works offline, without an Arena token; it is a snapshot,

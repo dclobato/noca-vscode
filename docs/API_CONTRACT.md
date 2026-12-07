@@ -80,8 +80,8 @@ Run `npm test` for credential lifecycle tests and the injectable Fetch mock in
 [tests/mock-arena.cjs](../tests/mock-arena.cjs). It exercises success fixtures
 and configurable RFC 9457 errors without network traffic or real credentials.
 It is test-only, not an alternate API mode available to installed extensions.
-Real profile and catalogue integration has been validated; the package,
-submission and verdict UI still require end-to-end validation.
+Real profile, catalogue and package integration have been validated; the
+submission and verdict UI are planned.
 
 
 ## Competitor package rendering (#111)
@@ -103,13 +103,16 @@ see [RENDERER.md](RENDERER.md).
 
 The preview may omit large examples; workspace preparation requests a fresh ZIP
 and streams the original public member bytes to a newly reserved problem
-directory. Existing folders are never reused or overwritten. The authenticated
-`submission_context.json` stays in memory; the local `.noca-arena.json` records
-only the server, public problem number, judge type, limits and selected
-solution filename/language ID. It is a local association, not authorization
+directory. Existing folders are never reused or overwritten. The raw authenticated
+`submission_context.json` is not duplicated. The local `.noca-arena.json` records
+the server, problem number, public metadata, selected solution filename/language
+ID and dated class assignment / free-practice snapshot. No credentials are
+written to workspace files. It is a local association, not authorization
 to submit. No destination is automatically chosen.
 
 The local association also retains public title and statement language where
-available. Opening a previously prepared problem restores its local statement
-and examples without additional API requests; this works with or without an
-active token and does not imply any current submission eligibility.
+available. Opening a previously prepared problem restores its local statement, examples
+and assignment snapshot without additional API requests; **Refresh Arena Context**
+explicitly obtains current metadata and updates only the association file. Offline
+restoration works with or without an active token and does not imply current
+submission eligibility.

@@ -12,6 +12,24 @@ export const WORKSPACE_METADATA = ".noca-arena.json";
 export interface SolutionChoice { languageId: string; filename: string }
 export interface PreparedWorkspace { directory: string; solutionPath?: string; fileCount: number }
 
+export function contextSnapshot(context: SubmissionContext): SubmissionContext {
+  return {
+    arena_number: context.arena_number, title: context.title, statement_language: context.statement_language,
+    judge_type: context.judge_type, limits: { time_limit_ms: context.limits.time_limit_ms,
+      memory_limit_kb: context.limits.memory_limit_kb }, generated_at: context.generated_at,
+    editorial_available: context.editorial_available, free_practice: context.free_practice,
+    free_practice_allowed_languages: [...context.free_practice_allowed_languages],
+    problem_sets: context.problem_sets.map(set => ({
+      problem_set_id: set.problem_set_id, name: set.name, starts_on: set.starts_on, deadline: set.deadline,
+      class: { class_id: set.class.class_id, name: set.class.name,
+        teacher: { username: set.class.teacher.username, fullname: set.class.teacher.fullname } },
+      problem_count: set.problem_count, solved_count: set.solved_count, allowed_languages: [...set.allowed_languages],
+      is_accepting: set.is_accepting, is_solved_in_set: set.is_solved_in_set,
+      best_verdict_in_set: set.best_verdict_in_set, best_submission_id_in_set: set.best_submission_id_in_set
+    }))
+  };
+}
+
 // File associations follow the canonical NOCA language families. Unknown future
 // language IDs remain available with a safe text filename.
 const filenames: Readonly<Record<string, string>> = {
@@ -29,10 +47,8 @@ const filenames: Readonly<Record<string, string>> = {
 export function solutionChoices(context: SubmissionContext): SolutionChoice[] {
   const ids = new Set(context.free_practice ? context.free_practice_allowed_languages : []);
   for (const set of context.problem_sets) {
-    if (!set || typeof set !== "object") { continue; }
-    const value = set as Record<string, unknown>;
-    if (value.is_accepting === true && Array.isArray(value.allowed_languages)) {
-      for (const id of value.allowed_languages) { if (typeof id === "string") { ids.add(id); } }
+    if (set.is_accepting) {
+      for (const id of set.allowed_languages) { ids.add(id); }
     }
   }
   return [...ids].filter(id => /^[a-zA-Z0-9_-]{1,64}$/.test(id)).map(languageId => ({
@@ -84,7 +100,7 @@ export async function prepareProblemWorkspace(archive: Buffer, context: Submissi
       const key = name.toLowerCase();
       if (seen.has(key)) { throw new ArenaError("Duplicate member in the competitor package."); }
       seen.add(key);
-      // The personalized submission_context.json is intentionally never saved.
+      // The context is kept in the workspace association, not duplicated as a raw package member.
       if (!allowedMember(name) || name === "submission_context.json") { continue; }
       if (context.judge_type === "interactive" ? /^(in|out|explanation)\//.test(name) : name.startsWith("interaction/")) {
         continue;
@@ -110,12 +126,10 @@ export async function prepareProblemWorkspace(archive: Buffer, context: Submissi
     if (!await stillAuthorized()) { throw new ArenaError("The local Arena credential changed or expired."); }
     const solutionPath = solution ? join(directory, solution.filename) : undefined;
     if (solutionPath) { await writeFile(solutionPath, "", { flag: "wx", mode: 0o600 }); }
-    // Only non-sensitive association data: never credentials or personalized
-    // problem-set memberships. Future submission commands must revalidate.
+    // Keep the class/destination snapshot with the association, never credentials.
+    // Current eligibility is revalidated by the server before submission.
     await writeFile(join(directory, WORKSPACE_METADATA), JSON.stringify({
-      version: 1, arena_number: context.arena_number, server: normalized,
-      title: context.title, statement_language: context.statement_language,
-      judge_type: context.judge_type, limits: context.limits,
+      version: 1, server: normalized, ...contextSnapshot(context),
       solution_file: solution?.filename ?? null, language_id: solution?.languageId ?? null
     }, null, 2) + "\n", { flag: "wx", mode: 0o600 });
     return { directory, solutionPath, fileCount: entries.length };

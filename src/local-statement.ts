@@ -2,7 +2,10 @@ import * as vscode from "vscode";
 import { dirname } from "node:path";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
-import { LocalProblem, readLocalAssociation, readLocalStatement } from "./local-problem";
+import { LocalProblem, readLocalAssociation, readLocalStatement, refreshLocalContext } from "./local-problem";
+import { ArenaClient, ArenaError } from "./api-client";
+import { Credential, normalizeServer } from "./credentials";
+import { readSubmissionContext, StatementPreview } from "./problem-package";
 import { renderStatementView } from "./statement-view";
 
 export class LocalStatements implements vscode.Disposable {
@@ -10,7 +13,9 @@ export class LocalStatements implements vscode.Disposable {
   private disposed = false;
   private readonly pending = new Set<string>();
 
-  constructor(private readonly extensionUri: vscode.Uri) {}
+  constructor(private readonly extensionUri: vscode.Uri,
+    private readonly configured: () => string | undefined,
+    private readonly readCredential: () => Promise<Credential | undefined>) {}
 
   /** Startup restoration only for a single trusted Arena workspace. */
   async restore(): Promise<void> {
@@ -63,13 +68,23 @@ export class LocalStatements implements vscode.Disposable {
         beside ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active,
         { enableScripts: true, localResourceRoots: [media] });
       this.panels.set(problem.directory, panel);
+      let refreshing = false;
+      const listener = panel.webview.onDidReceiveMessage((message: unknown) => {
+        if (refreshing || !message || typeof message !== "object" ||
+            (message as Record<string, unknown>).type !== "refreshWorkspaceContext") { return; }
+        refreshing = true;
+        void this.refresh(problem, panel).catch(error => {
+          if (this.panels.get(problem.directory) === panel) {
+            void panel.webview.postMessage({ type: "contextStatus", message: error instanceof ArenaError ?
+              error.message : "Could not refresh Arena context." });
+          }
+        }).finally(() => { refreshing = false; });
+      });
       panel.onDidDispose(() => {
+        listener.dispose();
         if (this.panels.get(problem.directory) === panel) { this.panels.delete(problem.directory); }
       });
-      panel.webview.html = renderStatementView(preview, {
-        cspSource: panel.webview.cspSource, nonce: crypto.randomUUID(),
-        uri: name => panel.webview.asWebviewUri(vscode.Uri.joinPath(media, ...name.split("/"))).toString()
-      }, true);
+      this.render(panel, preview);
       // On a newly opened workspace with no active editor, restore the saved
       // solution as well. Never create or edit source files.
       if (restoreSolution && !beside && problem.solutionFile) {
@@ -84,6 +99,41 @@ export class LocalStatements implements vscode.Disposable {
         } catch { /* The source may have been renamed or removed. */ }
       }
     } finally { this.pending.delete(problem.directory); }
+  }
+
+  private render(panel: vscode.WebviewPanel, preview: StatementPreview): void {
+    const media = vscode.Uri.joinPath(this.extensionUri, "media");
+    panel.title = `NOCA #${preview.context.arena_number} — ${preview.context.title}`;
+    panel.webview.html = renderStatementView(preview, {
+      cspSource: panel.webview.cspSource, nonce: crypto.randomUUID(),
+      uri: name => panel.webview.asWebviewUri(vscode.Uri.joinPath(media, ...name.split("/"))).toString()
+    }, true);
+  }
+
+  private async refresh(problem: LocalProblem, panel: vscode.WebviewPanel): Promise<void> {
+    const credential = await this.readCredential();
+    const currentServer = this.configured();
+    if (!credential || !currentServer || credential.server !== problem.server ||
+        normalizeServer(currentServer) !== problem.server) {
+      throw new ArenaError("Configure a valid Arena token for this workspace's server first.");
+    }
+    const currentCredential = async (): Promise<Credential | undefined> => {
+      if (this.disposed || this.panels.get(problem.directory) !== panel) { return undefined; }
+      const current = await this.readCredential();
+      const server = this.configured();
+      if (!current || !server || normalizeServer(server) !== problem.server ||
+          current.server !== credential.server || current.token !== credential.token ||
+          current.expiresAt !== credential.expiresAt) { return undefined; }
+      return current;
+    };
+    const client = new ArenaClient(problem.server, currentCredential);
+    const context = await readSubmissionContext(await client.getProblemPackage(problem.context.arena_number),
+      problem.context.arena_number);
+    if (!await currentCredential()) { throw new ArenaError("The local Arena credential changed or expired."); }
+    const updated = await refreshLocalContext(problem, context);
+    const preview = await readLocalStatement(updated);
+    if (this.panels.get(problem.directory) !== panel) { return; }
+    this.render(panel, preview);
   }
 
   dispose(): void {

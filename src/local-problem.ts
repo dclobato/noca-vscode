@@ -1,15 +1,17 @@
 import { Buffer } from "node:buffer";
 import { constants } from "node:fs";
-import { lstat, open, readdir, realpath } from "node:fs/promises";
+import { lstat, open, readdir, realpath, rename, unlink, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { ArenaError } from "./api-client";
 import { normalizeServer } from "./credentials";
-import { allowedMember, parseInteraction, PublicExample, StatementContext, StatementPreview } from "./problem-package";
-import { WORKSPACE_METADATA } from "./problem-workspace";
+import { allowedMember, parseInteraction, parseSubmissionContext, PublicExample, StatementContext, StatementPreview, SubmissionContext } from "./problem-package";
+import { contextSnapshot, WORKSPACE_METADATA } from "./problem-workspace";
 
 const MAX_TEXT = 512 * 1024;
 const MAX_IMAGE = 16 * 1024 * 1024;
 const MAX_TOTAL = 24 * 1024 * 1024;
+const MAX_METADATA = 1024 * 1024;
 
 export interface LocalProblem {
   directory: string;
@@ -45,7 +47,7 @@ async function readBounded(file: string, cap: number): Promise<Buffer | undefine
 
 export async function readLocalAssociation(folder: string): Promise<LocalProblem | undefined> {
   const directory = await realpath(folder);
-  const raw = await readBounded(join(directory, WORKSPACE_METADATA), 64 * 1024);
+  const raw = await readBounded(join(directory, WORKSPACE_METADATA), MAX_METADATA);
   if (!raw) { return undefined; }
   try {
     const value = JSON.parse(raw.toString("utf8")) as Record<string, unknown>;
@@ -59,9 +61,12 @@ export async function readLocalAssociation(folder: string): Promise<LocalProblem
     const language = value.statement_language;
     const solution = value.solution_file;
     const languageId = value.language_id;
+    let snapshot: SubmissionContext | undefined;
+    try { snapshot = contextSnapshot(parseSubmissionContext(raw.toString("utf8"), number)); }
+    catch { /* Older workspaces have no authenticated context snapshot. */ }
     return {
       directory, server: normalizeServer(value.server),
-      context: {
+      context: snapshot ?? {
         arena_number: number, title: typeof value.title === "string" && value.title.trim() ? value.title : `Problem #${number}`,
         judge_type: judge, statement_language: language === "pt" || language === "en" || language === "es" ? language : null,
         limits: { time_limit_ms: limits.time_limit_ms, memory_limit_kb: limits.memory_limit_kb }
@@ -126,4 +131,29 @@ export async function readLocalStatement(problem: LocalProblem): Promise<Stateme
   return { context, statement, image, omittedMembers,
     examples: [...examples.values()].filter(e => context.judge_type === "interactive" ?
       e.interaction !== undefined : e.input !== undefined || e.output !== undefined).sort((a, b) => a.ordinal - b.ordinal) };
+}
+
+
+/** Update only the association on explicit request, leaving all source and public files untouched. */
+export async function refreshLocalContext(problem: LocalProblem, context: SubmissionContext): Promise<LocalProblem> {
+  const target = join(problem.directory, WORKSPACE_METADATA);
+  const raw = await readBounded(target, MAX_METADATA);
+  if (!raw || context.arena_number !== problem.context.arena_number) {
+    throw new ArenaError("The local problem association no longer matches.");
+  }
+  const record = JSON.parse(raw.toString("utf8")) as Record<string, unknown>;
+  if (record.version !== 1 || record.arena_number !== context.arena_number || record.server !== problem.server) {
+    throw new ArenaError("The local problem association changed.");
+  }
+  const temporary = join(problem.directory, `.noca-arena-${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporary, JSON.stringify({ ...record, ...contextSnapshot(context) }, null, 2) + "\n",
+      { flag: "wx", mode: 0o600 });
+    const latest = await readBounded(target, MAX_METADATA);
+    if (!latest || !latest.equals(raw)) { throw new ArenaError("The local problem association changed."); }
+    await rename(temporary, target);
+  } finally { await unlink(temporary).catch(() => undefined); }
+  const updated = await readLocalAssociation(problem.directory);
+  if (!updated) { throw new ArenaError("Could not reload the updated local problem association."); }
+  return updated;
 }

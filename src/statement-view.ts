@@ -39,7 +39,10 @@ ${script("statement.js")}
     <p class="eyebrow">NOCA Arena · Problem <span id="problem-number"></span></p>
     <h1 id="problem-title"></h1>
     <div id="problem-meta"></div>
-    ${localWorkspace ? '<p class="muted">Local workspace snapshot · available offline</p>' : ""}
+    <section id="assignment-context" class="assignment-context" aria-label="Class assignments" hidden></section>
+    ${localWorkspace ? `<p class="muted">Local workspace snapshot · available offline</p>
+    <div class="workspace-actions"><button id="refresh-context" type="button">Refresh Arena Context</button>
+    <span id="context-status" role="status" aria-live="polite"></span></div>` : ""}
     <div class="workspace-actions"${localWorkspace ? " hidden" : ""}>
       <button id="prepare-workspace" type="button">Prepare Workspace</button>
       <span id="workspace-status" role="status" aria-live="polite"></span>

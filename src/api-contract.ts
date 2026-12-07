@@ -129,3 +129,21 @@ export interface ProblemPage {
   offset: number;
   items: ProblemSummary[];
 }
+
+export interface ProblemSetSummary {
+  problem_set_id: string;
+  name: string;
+  starts_on: string | null;
+  deadline: string | null;
+  class: { class_id: string; name: string; teacher: { username: string; fullname: string } };
+  problem_count: number;
+  solved_count: number;
+  allowed_languages: string[];
+}
+
+export interface ProblemSetContext extends ProblemSetSummary {
+  is_accepting: boolean;
+  is_solved_in_set: boolean;
+  best_verdict_in_set: Verdict | null;
+  best_submission_id_in_set: string | null;
+}

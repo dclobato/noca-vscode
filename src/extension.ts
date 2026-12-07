@@ -43,7 +43,7 @@ function configuredServer(): string | undefined {
 
 export function activate(context: vscode.ExtensionContext): void {
   const store = new CredentialStore(context.secrets);
-  const localStatements = new LocalStatements(context.extensionUri);
+  const localStatements = new LocalStatements(context.extensionUri, configuredServer, () => store.read());
   const problems = new ProblemBrowser(configuredServer, () => store.read(), new ProblemStatements(context.extensionUri));
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right);
   status.command = "nocaArena.tokenStatus";

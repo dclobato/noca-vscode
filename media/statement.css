@@ -44,9 +44,29 @@ td[align="right"], th[align="right"] { text-align: right; }
 .interaction-user th { color: var(--vscode-textLink-foreground); }
 
 .workspace-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-#prepare-workspace { border: 1px solid transparent; padding: 7px 13px; border-radius: 4px;
+#prepare-workspace, #refresh-context { border: 1px solid transparent; padding: 7px 13px; border-radius: 4px;
   font: inherit; cursor: pointer; background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-#prepare-workspace:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
-#prepare-workspace:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
-#prepare-workspace:disabled { opacity: .5; cursor: default; }
-#workspace-status { font-size: 12px; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
+#prepare-workspace:hover:not(:disabled), #refresh-context:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
+#prepare-workspace:focus-visible, #refresh-context:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+#prepare-workspace:disabled, #refresh-context:disabled { opacity: .5; cursor: default; }
+#workspace-status, #context-status { font-size: 12px; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
+
+.assignment-context { margin-top: 18px; padding: 14px; border: 1px solid var(--vscode-panel-border);
+  border-left: 3px solid var(--vscode-charts-yellow, var(--vscode-focusBorder)); border-radius: 6px;
+  background: var(--vscode-editorWidget-background); }
+.assignment-context h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 16px; margin: 0 0 10px; }
+.assignment-count { font-size: 12px; color: var(--vscode-editorWarning-foreground, var(--vscode-charts-yellow)); }
+.assignment-card { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 10px 0; border-top: 1px solid var(--vscode-panel-border); }
+.assignment-info { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.assignment-info h3 { margin: 0; font-size: 14px; }
+.assignment-info p { margin: 2px 0; }
+.assignment-details { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--vscode-descriptionForeground); }
+.assignment-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+.assignment-badge { padding: 2px 8px; border-radius: 12px; font-size: 12px;
+  background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+.assignment-solved { color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); background: transparent;
+  border: 1px solid var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
+.assignment-unsolved { color: var(--vscode-editorWarning-foreground, var(--vscode-charts-yellow)); background: transparent;
+  border: 1px solid var(--vscode-editorWarning-foreground, var(--vscode-charts-yellow)); }
+.assignment-help { margin: 8px 0 0; font-size: 12px; color: var(--vscode-descriptionForeground); }

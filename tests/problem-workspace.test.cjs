@@ -32,7 +32,9 @@ test('prepare a complete workspace and preserve the original sample bytes and or
   assert.equal(metadata.server, server);
   assert.equal(metadata.language_id, 'cpp');
   assert.equal(metadata.solution_file, 'solution.cpp');
-  assert.ok(!('problem_sets' in metadata));
+  assert.deepEqual(metadata.problem_sets, []);
+  assert.equal(metadata.free_practice, true);
+  assert.deepEqual(metadata.free_practice_allowed_languages, ['cpp']);
   await assert.rejects(fs.stat(path.join(result.directory, 'submission_context.json')), { code: 'ENOENT' });
   await assert.rejects(fs.stat(path.join(result.directory, 'explanation', '0004.txt')), { code: 'ENOENT' });
 });
