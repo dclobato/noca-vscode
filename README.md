@@ -146,14 +146,23 @@ submission UUID after two seconds. The interval increases progressively up
 to 30 seconds; rate limits and temporary unavailability respect
 `Retry-After`. The notification is cancellable and does not block editing
 or new submissions. Waiting stops after five minutes, on a local credential
-change/removal/expiry, or when the current judgment is done or fails
-operationally. Stopping the wait never cancels the server submission.
+change/removal/expiry, or when the current judgment is done, fails
+operationally or is held for administrator repair. Stopping the wait
+never cancels the server submission.
 
-The result opens in a read-only editor tab showing the submission UUID and
-current judgment ID, status/verdict, timestamps, language, destination,
+The result opens in a read-only editor tab styled after the Arena HTML
+submission detail, with the same green (AC), red (WA/PE), yellow
+(TLE/MLE/OLE/RE) and gray (CE) verdict badges, adapting the page surface
+to the current VS Code theme. It shows the submission UUID and current
+judgment ID, status/verdict, timestamps, language, destination, aggregate
 resource metrics in ms/kB and the available compilation/stopping-case
-feedback. A replacement judgment has a different ID; tracking follows it
-rather than treating a superseded judgment as a verdict. The side-by-side
+feedback. Per-case numeric measurements are displayed only when supplied
+for a verified public sample; the human-readable signal can still be
+shown for other cases. Clean checker output and its truncation warning
+are displayed independently, including for AC. Interactive transcripts
+and attempt history stay in the Arena web page. The source code is not
+shown or retrieved by this tab. A replacement judgment has a different ID;
+tracking follows it rather than treating a superseded judgment as a verdict. The side-by-side
 output comparison reproduces only the limited view supplied by Arena,
 including whitespace, independent line numbering, omitted lines and
 unavailable-reference notices. No comparison is computed locally.
@@ -172,6 +181,8 @@ automatically saves a JSON record under the originating workspace's
 saved before polling, so the UUID remains available even if the editor is
 closed or the wait is cancelled. The final (or latest available) judgment
 updates that same record, and each different submission has its own file.
+Archived records from the earlier verdict contract are upgraded when
+looked up again against the updated API.
 An explicit lookup of a previously archived UUID also updates its record
 in the open workspace. The result notification offers **Open saved result**.
 

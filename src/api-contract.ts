@@ -55,13 +55,21 @@ export interface FailedTestCase {
   memory_kb: number | null;
   exit_code: number | null;
   exit_signal: number | null;
+  exit_signal_description: string | null;
   stderr_excerpt: string | null;
   output_diff: OutputDiff | null;
   diff_withheld: "changed" | "unavailable" | null;
   stdout_excerpt: string | null;
 }
 
+export interface CheckerFeedback {
+  stdout_excerpt: string;
+  stderr_excerpt: string;
+  stdout_truncated: boolean;
+}
+
 export interface SubmissionDetails extends Submission {
+  held: boolean;
   judgment_id: string | null;
   started_at: string | null;
   finished_at: string | null;
@@ -71,6 +79,7 @@ export interface SubmissionDetails extends Submission {
   source_size_bytes: number;
   source_filename: string;
   failed_test_case: FailedTestCase | null;
+  checker_feedback: CheckerFeedback | null;
 }
 
 export interface ProblemDetail {

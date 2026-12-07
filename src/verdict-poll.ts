@@ -32,7 +32,7 @@ type PollOptions = {
   now?: () => number;
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 };
-export type PollOutcome = "complete" | "cancelled" | "credential" | "timeout";
+export type PollOutcome = "complete" | "held" | "cancelled" | "credential" | "timeout";
 
 export async function pollVerdict(options: PollOptions): Promise<PollOutcome> {
   const now = options.now ?? Date.now;
@@ -77,6 +77,7 @@ export async function pollVerdict(options: PollOptions): Promise<PollOutcome> {
       const rejudged = previousId !== undefined && previousId !== null && previousId !== result.judgment_id;
       previousId = result.judgment_id;
       options.onResult(result, rejudged);
+      if (result.held) { return "held"; }
       if (result.status === "DONE" || result.status === "FAILED") { return "complete"; }
       if (rejudged) { interval = INITIAL; }
       delay = interval;

@@ -38,8 +38,8 @@ test('records a receipt immediately, updates its own result, and keeps separate 
   assert.notEqual(otherFile, file);
   assert.deepEqual(await read(file), updated);
   const replacement = { ...verdict, verdict: 'WA', judgment_id: otherId, failed_test_case: {
-    ordinal: 7, is_sample: false, verdict: 'WA', wall_time_ms: 0, memory_kb: null,
-    exit_code: 0, exit_signal: null, stderr_excerpt: 'log', stdout_excerpt: '', diff_withheld: null,
+    ordinal: 7, is_sample: false, verdict: 'WA', wall_time_ms: null, memory_kb: null,
+    exit_code: null, exit_signal: null, exit_signal_description: null, stderr_excerpt: 'log', stdout_excerpt: '', diff_withheld: null,
     output_diff: { lines: [{ kind: 'missing', actual_line_number: null, actual: null, expected_line_number: 9,
       expected: '', private_input: 'never serialize' }], differing_lines: 1, hidden_differing_lines: 0, actual_cut: false,
       expected_cut: false, difference_beyond_excerpt: false, no_visible_difference: false },
@@ -76,4 +76,28 @@ test('skips writing when workspace or credential is unavailable, and refuses sym
   await fs.symlink(elsewhere, path.join(unsafeRoot, '.noca-arena'), 'dir');
   await assert.rejects(saveSubmissionArchive(unsafeRoot, server, verdict, allowed), /Unsafe submission archive directory/);
   assert.deepEqual(await fs.readdir(elsewhere), ['other.json']);
+});
+
+test('archive the new held and checker fields and update a prior-format archive', async t => {
+  const root = await workspace(t);
+  const file = await saveSubmissionArchive(root, server, submission, allowed);
+  const record = await read(file);
+  const legacy = { ...verdict };
+  delete legacy.held;
+  delete legacy.checker_feedback;
+  record.details = legacy;
+  await fs.writeFile(file, JSON.stringify(record));
+  assert.equal(await hasSubmissionArchive(root, server, SUBMISSION_ID), true);
+  const held = { ...verdict, status: 'JUDGING', verdict: null, held: true, checker_feedback: null };
+  await saveSubmissionArchive(root, server, held, allowed);
+  assert.equal((await read(file)).details.held, true);
+  const done = { ...verdict, checker_feedback: {
+    stdout_excerpt: 'accepted', stderr_excerpt: '', stdout_truncated: true,
+    staff_only: 'do not retain'
+  } };
+  await saveSubmissionArchive(root, server, done, allowed);
+  const actual = (await read(file)).details;
+  assert.equal(actual.held, false);
+  assert.deepEqual(actual.checker_feedback, { stdout_excerpt: 'accepted', stderr_excerpt: '', stdout_truncated: true });
+  assert.doesNotMatch(await fs.readFile(file, 'utf8'), /staff_only/);
 });

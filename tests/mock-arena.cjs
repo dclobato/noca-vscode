@@ -14,11 +14,11 @@ const submission = {
   status: 'QUEUED', verdict: null
 };
 const verdict = {
-  ...submission, status: 'DONE', verdict: 'AC',
+  ...submission, status: 'DONE', verdict: 'AC', held: false,
   judgment_id: '1c494378-714c-4ef9-a41c-427853dc5fc6',
   started_at: '2026-12-06T12:30:16Z', finished_at: '2026-12-06T12:30:18Z',
   max_wall_time_ms: 125, max_memory_kb: 8192, compile_log: null,
-  source_size_bytes: 22, source_filename: 'main.c', failed_test_case: null
+  source_size_bytes: 22, source_filename: 'main.c', failed_test_case: null, checker_feedback: null
 };
 function problem(status, headers = {}) {
   return new Response(JSON.stringify({ type: 'about:blank', title: 'Mock error', status }),

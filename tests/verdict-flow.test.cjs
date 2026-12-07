@@ -119,9 +119,18 @@ test('lookup uses cancellable background progress and credential reset clears re
     response = async () => Response.json(replacement);
     await flow.lookup();
     assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')).details, replacement);
+    const held = { ...verdict, status: 'JUDGING', verdict: null, held: true };
+    response = async () => Response.json(held);
+    const countBeforeHeld = calls.length;
+    await flow.lookup();
+    assert.equal(calls.length, countBeforeHeld + 1);
+    assert.equal(panel.title, 'Arena #1234: HELD');
+    assert.match(panel.webview.html, /administrator repair/);
+    assert.match(notices.at(-1).message, /Automatic tracking stopped/);
+    assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')).details, held);
     fake.workspace.isTrusted = false;
     response = async () => Response.json(verdict);
     await flow.lookup();
-    assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')).details, replacement);
+    assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')).details, held);
   } finally { flow.dispose(); global.fetch = original; }
 });

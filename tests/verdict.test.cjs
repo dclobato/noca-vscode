@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { verdict, SUBMISSION_ID, TOKEN, mockArena } = require('./mock-arena.cjs');
 const { ArenaClient, ArenaError } = require('../out/api-client');
-const { isSubmissionDetails, resultLabel } = require('../out/verdict-model');
+const { isSubmissionDetails, isArchivedSubmissionDetails, resultLabel } = require('../out/verdict-model');
 const { pollVerdict, retryAfterMs } = require('../out/verdict-poll');
 const { renderVerdict, renderOutputDiff } = require('../out/verdict-view');
 
@@ -16,8 +16,8 @@ const diff = { lines: [
   { kind: 'missing', actual_line_number: null, actual: null, expected_line_number: 4, expected: 'last' }
 ], differing_lines: 6, hidden_differing_lines: 2, actual_cut: true, expected_cut: true,
   difference_beyond_excerpt: false, no_visible_difference: false };
-const failed = { ordinal: 7, is_sample: false, verdict: 'WA', wall_time_ms: 0, memory_kb: null,
-  exit_code: 0, exit_signal: null, stderr_excerpt: '<stderr>', stdout_excerpt: '', output_diff: diff, diff_withheld: null };
+const failed = { ordinal: 7, is_sample: false, verdict: 'WA', wall_time_ms: null, memory_kb: null,
+  exit_code: null, exit_signal: null, exit_signal_description: null, stderr_excerpt: '<stderr>', stdout_excerpt: '', output_diff: diff, diff_withheld: null };
 
 test('current server contract supports all statuses, all verdicts and no judgment', () => {
   for (const status of ['QUEUED', 'DISPATCHED', 'JUDGING', 'DONE', 'FAILED', 'SUPERSEDED']) {
@@ -42,7 +42,7 @@ test('render only the authorized diagnostics, preserving line ordering, whitespa
   const result = state('DONE', { verdict: 'WA', failed_test_case: failed, problem_set_id: newId });
   assert.ok(isSubmissionDetails(result, SUBMISSION_ID));
   const html = renderVerdict(result, true);
-  for (const phrase of ['Stopping case #7', 'Non-sample', '0 ms', 'Problem set ' + newId,
+  for (const phrase of ['Stopping case #7', 'test case #7', 'secret', 'Problem set ' + newId,
     'active judgment was replaced', 'Showing 4 of 6', '2 more not shown', 'Only the first part',
     '&lt;stderr&gt;', '<pre>  a\t</pre>', '<pre></pre>', '(missing)', '(nothing expected here)', '&lt;script&gt;',
     'class="equal"', 'class="whitespace"', 'class="changed"', 'class="extra"', 'class="missing"']) {
@@ -57,11 +57,12 @@ test('render only the authorized diagnostics, preserving line ordering, whitespa
     assert.ok(isSubmissionDetails(noDiff, SUBMISSION_ID));
     const html = renderVerdict(noDiff);
     assert.match(html, /own output/);
-    assert.doesNotMatch(html, /<table>/);
+    assert.doesNotMatch(html, /<table class="output-diff"/);
     assert.match(html, reason === 'changed' ? /test data may have changed/ : reason === 'unavailable'
-      ? /could not be verified/ : /No output comparison was provided/);
+      ? /could not be verified/ : /Your output/);
   }
   assert.match(renderVerdict(state('DONE', { verdict: 'CE', compile_log: '<compiler>' })), /&lt;compiler&gt;/);
+  assert.doesNotMatch(html, /<dt>Exit code<\/dt>/);
   assert.equal(isSubmissionDetails({ ...result, failed_test_case: { ...failed, output_diff: { ...diff, lines: [{}] } } }, SUBMISSION_ID), false);
 });
 
@@ -132,4 +133,91 @@ test('GET requires independent verdict capability and rejects invalid/incorrect 
   controller.abort();
   await assert.rejects(new ArenaClient(server, credential, () => assert.fail('Must not read after cancellation'))
     .getSubmission(SUBMISSION_ID, controller.signal), /cancelled/);
+});
+
+test('Arena visual parity uses the HTML badge colors and displays only supplied metrics', () => {
+  const tones = { AC: 'accepted', PE: 'rejected', WA: 'rejected', TLE: 'warning',
+    MLE: 'warning', OLE: 'warning', RE: 'warning', CE: 'neutral' };
+  for (const [v, tone] of Object.entries(tones)) {
+    const html = renderVerdict(state('DONE', { verdict: v }));
+    assert.ok(html.includes(`<span class="badge verdict-badge ${tone}">${v}</span>`));
+    assert.ok(html.includes(`<div class="verdict-summary ${tone}">`));
+    assert.match(html, /card result-card/);
+    assert.match(html, /card details-card/);
+    assert.doesNotMatch(html, /<h2[^>]*>.*Source Code/);
+    for (const color of ['#198754', '#dc3545', '#ffc107', '#6c757d']) assert.ok(html.includes(color));
+  }
+  const sample = { ...failed, is_sample: true, wall_time_ms: 0, memory_kb: 10, exit_code: 0 };
+  const result = state('DONE', { verdict: 'WA', failed_test_case: sample });
+  assert.ok(isSubmissionDetails(result, SUBMISSION_ID));
+  assert.match(renderVerdict(result), /0 ms/);
+  assert.match(renderVerdict(result), /10 KB/);
+  assert.match(renderVerdict(result), /<dt>Exit code<\/dt><dd>0/);
+  const unverified = { ...result, failed_test_case: { ...failed, is_sample: true } };
+  assert.ok(isSubmissionDetails(unverified, SUBMISSION_ID));
+  assert.doesNotMatch(renderVerdict(unverified), /<dt>Exit code<\/dt>/);
+  const secret = state('DONE', { verdict: 'RE', failed_test_case: { ...failed,
+    verdict: 'RE', output_diff: null, exit_signal_description: 'SIGSEGV — invalid memory access <signal>' } });
+  assert.ok(isSubmissionDetails(secret, SUBMISSION_ID));
+  const html = renderVerdict(secret);
+  assert.match(html, /Process killed by signal: SIGSEGV/);
+  assert.match(html, /&lt;signal&gt;/);
+  assert.doesNotMatch(html, /<dt>Exit signal<\/dt>/);
+  for (const key of ['wall_time_ms', 'memory_kb', 'exit_code', 'exit_signal']) {
+    assert.equal(isSubmissionDetails({ ...secret, failed_test_case: { ...secret.failed_test_case, [key]: 123 } }, SUBMISSION_ID), false);
+  }
+});
+
+test('held is a separate stopping outcome with the underlying status preserved', async () => {
+  for (const status of ['QUEUED', 'DISPATCHED', 'JUDGING']) {
+    const result = state(status, { held: true });
+    assert.ok(isSubmissionDetails(result, SUBMISSION_ID));
+    const p = poll([result, state('DONE')]);
+    assert.equal(await p.promise, 'held');
+    assert.equal(p.requests(), 1);
+    assert.match(resultLabel(result), /administrator repair/);
+    const html = renderVerdict(result);
+    assert.match(html, /Judgment held/);
+    assert.match(html, /Current status: /);
+    assert.match(html, /Automatic polling stopped/);
+    assert.doesNotMatch(html, /verdict-badge warning">[A-Z]+</);
+  }
+  assert.equal(isSubmissionDetails(state('QUEUED', { held: true, judgment_id: null }), SUBMISSION_ID), false);
+  assert.equal(isSubmissionDetails({ ...verdict, held: 'false' }, SUBMISSION_ID), false);
+});
+
+test('checker feedback renders independently for AC, handles empty streams and stdout truncation', () => {
+  const checker_feedback = { stdout_excerpt: '<checker>', stderr_excerpt: 'validation <error>', stdout_truncated: true };
+  const accepted = state('DONE', { checker_feedback });
+  assert.ok(isSubmissionDetails(accepted, SUBMISSION_ID));
+  const markup = renderVerdict(accepted);
+  assert.match(markup, /Output checker feedback/);
+  assert.match(markup, /Validation result/);
+  assert.match(markup, /&lt;checker&gt;/);
+  assert.match(markup, /256 KiB/);
+  assert.match(markup, /Validation errors/);
+  assert.match(markup, /validation &lt;error&gt;/);
+  const wrong = state('DONE', { verdict: 'WA', checker_feedback, failed_test_case: { ...failed, stdout_excerpt: 'own output', output_diff: null } });
+  assert.ok(isSubmissionDetails(wrong, SUBMISSION_ID));
+  assert.match(renderVerdict(wrong), /Program output · Test case #7/);
+  assert.doesNotMatch(renderVerdict(wrong), /<table class="output-diff"/);
+  const empty = state('DONE', { checker_feedback: { stdout_excerpt: '', stderr_excerpt: '', stdout_truncated: false } });
+  assert.match(renderVerdict(empty), /output checker printed nothing/);
+  assert.equal(isSubmissionDetails(state('JUDGING', { held: true, checker_feedback }), SUBMISSION_ID), false);
+  assert.equal(isSubmissionDetails(state('DONE', { checker_feedback: { ...checker_feedback, stdout_truncated: 'true' } }), SUBMISSION_ID), false);
+  const interactive = state('DONE', { verdict: 'WA' });
+  assert.doesNotMatch(renderVerdict(interactive), /<table class="output-diff"/);
+  assert.match(renderVerdict(interactive), /may be available on Arena/);
+});
+
+test('old local archives can be recognized without accepting old live wire data', () => {
+  const old = { ...verdict };
+  delete old.held;
+  delete old.checker_feedback;
+  old.verdict = 'WA';
+  old.failed_test_case = { ...failed, wall_time_ms: 123, exit_code: 0 };
+  delete old.failed_test_case.exit_signal_description;
+  assert.equal(isArchivedSubmissionDetails(old, SUBMISSION_ID), true);
+  assert.equal(isSubmissionDetails(old, SUBMISSION_ID), false);
+  assert.equal(isArchivedSubmissionDetails(old, newId), false);
 });

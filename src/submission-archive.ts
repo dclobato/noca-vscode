@@ -4,7 +4,7 @@ import { lstat, mkdir, open, realpath, rename, link, unlink, writeFile } from "n
 import { isAbsolute, join } from "node:path";
 import { Submission, SubmissionDetails } from "./api-contract";
 import { normalizeServer } from "./credentials";
-import { isSubmissionDetails, isUuid } from "./verdict-model";
+import { isArchivedSubmissionDetails, isSubmissionDetails, isUuid } from "./verdict-model";
 
 export const ARCHIVE_DIRECTORY = ".noca-arena/submissions";
 
@@ -55,12 +55,17 @@ function details(result: SubmissionDetails): SubmissionDetails {
   const c = result.failed_test_case;
   const diff = c?.output_diff;
   return {
-    ...base(result), judgment_id: result.judgment_id, started_at: result.started_at, finished_at: result.finished_at,
+    ...base(result), held: result.held, judgment_id: result.judgment_id, started_at: result.started_at, finished_at: result.finished_at,
     max_wall_time_ms: result.max_wall_time_ms, max_memory_kb: result.max_memory_kb, compile_log: result.compile_log,
     source_size_bytes: result.source_size_bytes, source_filename: result.source_filename,
+    checker_feedback: result.checker_feedback === null ? null : {
+      stdout_excerpt: result.checker_feedback.stdout_excerpt,
+      stderr_excerpt: result.checker_feedback.stderr_excerpt,
+      stdout_truncated: result.checker_feedback.stdout_truncated
+    },
     failed_test_case: c === null ? null : {
       ordinal: c.ordinal, is_sample: c.is_sample, verdict: c.verdict, wall_time_ms: c.wall_time_ms,
-      memory_kb: c.memory_kb, exit_code: c.exit_code, exit_signal: c.exit_signal,
+      memory_kb: c.memory_kb, exit_code: c.exit_code, exit_signal: c.exit_signal, exit_signal_description: c.exit_signal_description,
       stderr_excerpt: c.stderr_excerpt, stdout_excerpt: c.stdout_excerpt, diff_withheld: c.diff_withheld,
       output_diff: diff ? {
         lines: diff.lines.map(r => ({ kind: r.kind, actual_line_number: r.actual_line_number, actual: r.actual,
@@ -75,7 +80,9 @@ function details(result: SubmissionDetails): SubmissionDetails {
 
 type Archive = { version: 1; server: string; saved_at: string; submission: Submission; details: SubmissionDetails | null };
 
-async function readArchive(path: string, server: string, id: string): Promise<Archive | undefined> {
+type StoredArchive = Omit<Archive, "details"> & { details: unknown };
+
+async function readArchive(path: string, server: string, id: string): Promise<StoredArchive | undefined> {
   let stat;
   try { stat = await lstat(path); } catch (error) { if (missing(error)) { return undefined; } throw error; }
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 4 * 1024 * 1024) {
@@ -96,10 +103,10 @@ async function readArchive(path: string, server: string, id: string): Promise<Ar
     if (used !== current.size) { throw new Error("Submission archive changed during read."); }
     json = buffer.subarray(0, used).toString("utf8");
   } finally { await handle.close(); }
-  const record = JSON.parse(json) as Archive;
+  const record = JSON.parse(json) as StoredArchive;
   if (!record || record.version !== 1 || typeof record.server !== "string" || record.server !== server ||
       !record.submission || !isUuid(record.submission.submission_id) || record.submission.submission_id.toLowerCase() !== id.toLowerCase() ||
-      (record.details !== null && !isSubmissionDetails(record.details, id))) {
+      (record.details !== null && !isArchivedSubmissionDetails(record.details, id))) {
     throw new Error("Existing submission archive does not match.");
   }
   return record;

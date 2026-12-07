@@ -68,17 +68,31 @@ The polling UI starts after two seconds for new submissions (immediately for
 an explicit lookup), increases the interval up to 30 seconds, respects
 Retry-After (seconds or HTTP date) on 429/503, and stops on local credential
 expiry/removal/replacement or after five minutes. DONE and FAILED end tracking;
-SUPERSEDED waits for the next current judgment. No server cancellation or
-source recovery is implied by stopping the local wait. The API returns permitted diagnostics and a bounded
-diff; render the server-provided view model without reconstructing private cases.
+SUPERSEDED waits for the next current judgment. The required `held` boolean
+ends automatic polling immediately, even with a nonterminal status; show the
+administrator-repair notice without treating the hold as a contestant
+verdict or displaying internal infrastructure reasons. A later lookup may
+observe a repaired or replacement judgment. No server cancellation or
+source recovery is implied by stopping the local wait. The API returns
+permitted diagnostics and a bounded diff; render the server-provided view model without reconstructing private cases.
+Per-case `wall_time_ms`, `memory_kb`, `exit_code` and numeric `exit_signal` are
+nullable and only available for verified public samples. Do not infer them
+from aggregate metrics. `exit_signal_description` can be shown independently
+when provided. The nullable `checker_feedback` contains authorized stdout,
+stderr and `stdout_truncated`; it is independent of a stopping case and can
+be present for AC. Interactive transcripts and attempt history are explicitly
+excluded from this API. The editor tab follows Arena's verdict palette and
+result/detail-card hierarchy, adapted to the current VS Code theme.
 Timing is milliseconds and memory is kilobytes as specified by #113.
 For submissions originating in a trusted local workspace, the receipt is
 archived by UUID in `.noca-arena/submissions/` and the latest known details
 replace that record when tracking stops. A later authenticated lookup of the
 same archived UUID updates the existing record. Only explicitly recognized
 wire fields are written, preserving the authorized bounded feedback and
-never retaining credentials or source code. Archives are excluded from Git
-by default and deliberately persist after token removal.
+never retaining credentials or source code. Pre-review archives remain
+recognizable so a fresh lookup can replace their details with the revised
+projection; old live API responses are not accepted. Archives are excluded
+from Git by default and deliberately persist after token removal.
 
 ## Errors and mocks
 

@@ -66,13 +66,13 @@ export class Verdicts implements vscode.Disposable {
     const id = result.submission_id.toLowerCase();
     let panel = this.panels.get(id);
     if (!panel) {
-      panel = vscode.window.createWebviewPanel("nocaArena.verdict", `Arena #${result.arena_number}: ${result.verdict ?? result.status}`,
+      panel = vscode.window.createWebviewPanel("nocaArena.verdict", `Arena #${result.arena_number}: ${result.held ? "HELD" : result.verdict ?? result.status}`,
         { viewColumn: vscode.ViewColumn.Active, preserveFocus: true }, { enableScripts: false, localResourceRoots: [] });
       const created = panel;
       this.panels.set(id, panel);
       panel.onDidDispose(() => { if (this.panels.get(id) === created) { this.panels.delete(id); } });
     }
-    panel.title = `Arena #${result.arena_number}: ${result.verdict ?? result.status}`;
+    panel.title = `Arena #${result.arena_number}: ${result.held ? "HELD" : result.verdict ?? result.status}`;
     panel.webview.html = renderVerdict(result, rejudged);
     panel.reveal(undefined, true);
   }
@@ -133,9 +133,10 @@ export class Verdicts implements vscode.Disposable {
         } finally { cancellation.dispose(); }
       });
       if (!await valid() || this.latestRun.get(id) !== controller) { return; }
-      if (outcome === "complete" && latest) {
+      if ((outcome === "complete" || outcome === "held") && latest) {
         this.show(latest, rejudged);
         message = `Arena submission #${latest.arena_number}: ${resultLabel(latest)}.`;
+        if (outcome === "held") { message += " Automatic tracking stopped. Look up its UUID after repair."; }
       } else {
         message = outcome === "timeout" ? "Verdict tracking timed out." : "Local verdict tracking stopped.";
         message += " Your submission was not cancelled on Arena. Look up its UUID to check again.";
