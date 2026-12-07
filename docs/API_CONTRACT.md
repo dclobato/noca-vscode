@@ -8,6 +8,7 @@ instance. Other operations are implemented in NOCA independently.
 | Operation | Method and path (relative to Arena URL) | Capability | Success |
 | --- | --- | --- | --- |
 | [NOCA #414](https://git.lobato.org:10880/dclobato/noca/issues/414) | GET /api/v1/users/me | profile:read | 200, profile |
+| [NOCA #114](https://git.lobato.org:10880/dclobato/noca/issues/114) | GET /api/v1/ranking/me | ranking:read | 200, personal ranking |
 | [NOCA #112](https://git.lobato.org:10880/dclobato/noca/issues/112) | POST /api/v1/problems/{arena_number}/submissions | submissions:create | 201, submission + Location |
 | [NOCA #113](https://git.lobato.org:10880/dclobato/noca/issues/113) | GET /api/v1/submissions/{submission_id} | submissions:verdict | 200, judgment details |
 | [NOCA #110](https://git.lobato.org:10880/dclobato/noca/issues/110) | GET /api/v1/problems | problems:search | 200, paginated problems |
@@ -15,7 +16,7 @@ instance. Other operations are implemented in NOCA independently.
 | [NOCA #415](https://git.lobato.org:10880/dclobato/noca/issues/415) | GET /api/v1/problem-sets | problem_sets:list | 200, paginated sets |
 | [NOCA #416](https://git.lobato.org:10880/dclobato/noca/issues/416) | GET /api/v1/problem-sets/{problem_set_id}/problems | problem_sets:problems | 200, paginated problems |
 
-The profile, submission, verdict, catalogue and package operations have client methods in
+The profile, personal ranking, submission, verdict, catalogue and package operations have client methods in
 [src/api-contract.ts](../src/api-contract.ts) and [src/api-client.ts](../src/api-client.ts).
 The catalogue and competitor package use the actual REST client directly. The
 remaining operations are recorded for later destination selection work.
@@ -34,6 +35,37 @@ checked before every request and on startup. Local removal does not revoke the t
 Validation requires the profile:read capability; it does not establish that
 the token grants submission permissions. A 404 before #414 lands does not
 mean the token is invalid.
+
+## Personal ranking (#114)
+
+The independently authorized `GET /api/v1/ranking/me` takes no query or body.
+It returns `computed_at` (UTC date or null), `total_users`, `me`, and `above`
+and `below` lists containing up to ten users each. The six entry fields are
+`rank`, `display_name`, `profile_url`, `rating`, `solved_problems`, and
+`confidence` (integer percent, 0–100). Show the supplied rank and order,
+including ties and short/empty lists, rather than deriving positions locally.
+The reference date is the owner's last recorded rating recomputation, not a
+timestamp for the global population. Missing/invalid individual fields in a
+partial response are shown as unavailable rather than as zero; an absent
+neighbor list is distinguished from an empty list.
+
+The panel is reached directly via **My Ranking**, without first requesting
+`/users/me`. Only the provided display name is shown, including the literal
+`Hidden user`; extra identity fields are discarded. A profile link is offered
+only for a non-hidden entry with a supplied absolute same-deployment public
+profile URL (`/profile/{uuid}`), without credentials, query or fragment.
+The extension opens the link in the browser without passing the token or
+sending an authenticated request. No ranking results are persisted, and the
+authenticated client requests `no-store` as well as honoring the server's
+`Cache-Control: private, no-store` behavior.
+
+Refresh is explicit; simultaneous requests from the panel are coalesced.
+HTTP 401/403 explain token/capability failures; 429/503 establish a local
+cooldown respecting Retry-After (seconds or HTTP date), even when the panel
+is closed and reopened. No automatic retry occurs. The panel clears stale
+results while fetching and closes on local credential removal, replacement,
+expiration or server change; in-flight requests are cancelled and stale
+responses discarded.
 
 ## Submissions and language discovery
 

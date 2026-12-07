@@ -51,6 +51,10 @@
         "title": "NOCA Arena: Problems"
       },
       {
+        "command": "nocaArena.ranking",
+        "title": "NOCA Arena: My Ranking"
+      },
+      {
         "command": "nocaArena.openWorkspaceProblem",
         "title": "NOCA Arena: Open Workspace Problem"
       },

@@ -1,0 +1,13 @@
+{
+  "computed_at": "2026-12-06T03:00:00Z",
+  "total_users": 1250,
+  "me": { "rank": 345, "display_name": "Example Student", "profile_url": null, "rating": 1520, "solved_problems": 87, "confidence": 82 },
+  "above": [
+    { "rank": 343, "display_name": "Public neighbor", "profile_url": "https://arena.example/training/profile/4af12ef4-79ba-47ac-aca2-2acf7d532735", "rating": 1525, "solved_problems": 91, "confidence": 84 },
+    { "rank": 345, "display_name": "Hidden user", "profile_url": null, "rating": 1520, "solved_problems": 90, "confidence": 83 }
+  ],
+  "below": [
+    { "rank": 345, "display_name": "Private profile", "profile_url": null, "rating": 1520, "solved_problems": 85, "confidence": 81 },
+    { "rank": 348, "display_name": "Another neighbor", "profile_url": "https://arena.example/training/profile/8bfcf3c3-d642-4fc3-b1e5-296a839f584b", "rating": 1515, "solved_problems": 83, "confidence": 80 }
+  ]
+}

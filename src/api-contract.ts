@@ -12,6 +12,24 @@ export interface Profile {
   };
 }
 
+/** Personal ranking projection. Null also represents an unavailable field in a partial response. */
+export interface RankingEntry {
+  rank: number | null;
+  display_name: string | null;
+  profile_url: string | null;
+  rating: number | null;
+  solved_problems: number | null;
+  confidence: number | null;
+}
+
+export interface PersonalRanking {
+  computed_at: string | null;
+  total_users: number | null;
+  me: RankingEntry | null;
+  above: RankingEntry[] | null;
+  below: RankingEntry[] | null;
+}
+
 export interface CreateSubmission {
   language_id: string;
   source_code: string;

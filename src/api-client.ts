@@ -1,8 +1,9 @@
-import { CreateSubmission, ProblemPage, ProblemQuery, Profile, Submission, SubmissionDetails } from "./api-contract";
+import { CreateSubmission, PersonalRanking, ProblemPage, ProblemQuery, Profile, Submission, SubmissionDetails } from "./api-contract";
 import { isSubmissionDetails, isUuid } from "./verdict-model";
 import { Buffer } from "node:buffer";
 import { Credential, normalizeServer } from "./credentials";
 import { isProblemPage, parseProblemQuery, problemQueryString } from "./problem-query";
+import { parsePersonalRanking } from "./ranking-model";
 
 export class ArenaError extends Error {
   constructor(message: string, readonly status?: number, readonly retryAfter?: string) {
@@ -44,7 +45,8 @@ export class ArenaClient {
     }
     const headers: Record<string, string> = {
       Authorization: `Bearer ${credential.token}`,
-      Accept: responseFormat?.accept ?? "application/json, application/problem+json"
+      Accept: responseFormat?.accept ?? "application/json, application/problem+json",
+      "Cache-Control": "no-store"
     };
     if (body !== undefined) { headers["Content-Type"] = "application/json"; }
     if (idempotencyKey) { headers["Idempotency-Key"] = idempotencyKey; }
@@ -58,7 +60,7 @@ export class ArenaClient {
       try {
         response = await this.transport(this.server + "/api/v1" + path, {
           method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-          redirect: "error", credentials: "omit", signal: controller.signal
+          redirect: "error", credentials: "omit", cache: "no-store", signal: controller.signal
         });
       } catch {
         throw new ArenaError("Could not reach Arena (connection, timeout or redirect).");
@@ -76,6 +78,22 @@ export class ArenaClient {
 
   getProfile(): Promise<Profile> {
     return this.request("/users/me", "GET");
+  }
+
+  getMyRanking(signal?: AbortSignal): Promise<PersonalRanking> {
+    return this.request("/ranking/me", "GET", undefined, undefined, {
+      accept: "application/json, application/problem+json", timeoutMs: 15000,
+      decode: async response => {
+        let value: unknown;
+        try {
+          const body = await response.text();
+          value = body.trim() ? JSON.parse(body) : null;
+        } catch { throw new ArenaError("Arena returned an invalid ranking response."); }
+        const ranking = parsePersonalRanking(value, this.server);
+        if (!ranking) { throw new ArenaError("Arena returned an unexpected ranking response."); }
+        return ranking;
+      }
+    }, signal);
   }
 
   async listProblems(query: ProblemQuery = {}): Promise<ProblemPage> {

@@ -1,6 +1,7 @@
 // In-memory Fetch transport: no network, no real tokens.
 const assert = require('node:assert/strict');
 const TOKEN = 'noca_at_' + 'a'.repeat(43);
+const ranking = require('./fixtures/ranking.json');
 const SUBMISSION_ID = '3fafeb4a-8664-4dd0-812c-0725d90fb063';
 const profile = {
   username: 'student', fullname: 'Example Student',
@@ -24,7 +25,7 @@ function problem(status, headers = {}) {
   return new Response(JSON.stringify({ type: 'about:blank', title: 'Mock error', status }),
     { status, headers: { 'Content-Type': 'application/problem+json', ...headers } });
 }
-function mockArena({ errorStatus, prefix = '', capabilities = ['profile:read', 'submissions:create', 'submissions:verdict'] } = {}) {
+function mockArena({ errorStatus, prefix = '', capabilities = ['profile:read', 'submissions:create', 'submissions:verdict', 'ranking:read'] } = {}) {
   const calls = [];
   const transport = async (url, options) => {
     calls.push({ url, options });
@@ -35,6 +36,13 @@ function mockArena({ errorStatus, prefix = '', capabilities = ['profile:read', '
     if (errorStatus) return problem(errorStatus, errorStatus === 429 ? { 'Retry-After': '5' } : {});
     if (path === prefix + '/api/v1/users/me' && options.method === 'GET') {
       return capabilities.includes('profile:read') ? Response.json(profile) : problem(403);
+    }
+    if (path === prefix + '/api/v1/ranking/me' && options.method === 'GET') {
+      assert.equal(options.cache, 'no-store');
+      assert.equal(options.headers['Cache-Control'], 'no-store');
+      assert.equal(options.body, undefined);
+      assert.equal(new URL(url).search, '');
+      return capabilities.includes('ranking:read') ? Response.json(ranking, { headers: { 'Cache-Control': 'private, no-store' } }) : problem(403);
     }
     if (path === prefix + '/api/v1/problems/1234/submissions' && options.method === 'POST') {
       if (!capabilities.includes('submissions:create')) return problem(403);
@@ -51,4 +59,4 @@ function mockArena({ errorStatus, prefix = '', capabilities = ['profile:read', '
   };
   return { transport, calls };
 }
-module.exports = { mockArena, TOKEN, SUBMISSION_ID, profile, submission, verdict };
+module.exports = { mockArena, TOKEN, SUBMISSION_ID, profile, submission, verdict, ranking };

@@ -14,7 +14,8 @@ leaving the editor.
 > Free-practice submission and background verdict tracking are implemented
 > against NOCA #112 and #113. Submission tracking and browser navigation
 > were exercised on a live Arena; the local submission archive is covered
-> by fixture-based tests.
+> by fixture-based tests. Personal ranking is implemented against NOCA #114
+> and covered by fixture-based tests.
 
 ## Features
 
@@ -30,6 +31,7 @@ the same TypeScript extension. macOS is also a planned desktop target.
   editor. Show execution time, memory usage, and compilation diagnostics when
   the server makes them available.
 - Look up a previous submission by ID and open its details in Arena.
+- View your personal ranking and its permitted neighborhood in Arena.
 
 The extension does not run an online judge locally. NOCA's existing AutoJudge
 infrastructure evaluates each submission.
@@ -40,7 +42,8 @@ Use an Arena server that supports the required operations:
 
 1. Generate a dedicated token in your Arena profile, with the capabilities to
    read your profile, submit solutions and read your own submission verdicts,
-   plus the catalogue/package capabilities for browsing and submitting.
+   plus the catalogue/package capabilities for browsing and submitting. Add
+   `ranking:read` to view your personal ranking.
 2. Open the Command Palette (Ctrl+Shift+P) in VS Code and run **NOCA Arena:
    Configure or Replace Token**. Enter your server URL, choose how long to keep
    the token locally (2 hours by default, other durations or until manually
@@ -66,7 +69,7 @@ Memory: 3277 kB
 ## Problem catalogue
 
 The NOCA Arena icon in the VS Code Activity Bar opens a native action menu
-for catalogue, profile, workspace and connection commands.
+for catalogue, profile, ranking, workspace and connection commands.
 
 Run **NOCA Arena: Problems** with a token granting `problems:search`.
 The catalogue opens in a VS Code tab, with text search, advanced filters,
@@ -111,7 +114,22 @@ are supported. Automatic restoration does not bypass Workspace Trust. For repeat
 trust a dedicated parent directory using **Workspaces: Manage Workspace Trust**
 so newly created problem folders inherit trust.
 
+## Personal ranking
 
+Choose **My Ranking** under Arena in the NOCA sidebar, or run **NOCA Arena:
+My Ranking** from the Command Palette. This requires a token with
+`ranking:read`, independently of the `profile:read` capability used by
+**My Profile**. The tab highlights your position, rating, solved problem count,
+confidence percentage, total ranked users and last recorded rating computation.
+It includes up to ten neighbors above and below, in the order provided by
+Arena; equal ratings may share the same rank.
+
+Only authorized display names are shown, including `Hidden user` for anonymous
+neighbors. When Arena supplies a safe public profile link, click the name to
+open it in your browser without passing the token. Click **Refresh** to fetch
+the ranking again; the extension observes Arena's retry delay when rate-limited
+or temporarily unavailable. Results are not saved locally, and the tab closes
+when the local token is removed, replaced or expires, or the server changes.
 
 ## Submit a solution
 
@@ -272,9 +290,8 @@ Future Arena features include:
 - [#7 — Class problem-set submissions](https://git.lobato.org:10880/dclobato/noca-vscode/issues/7),
   with explicit selection of a problem set instead of private practice.
 - Local example testing, problem-to-file associations, and submission history.
-- Ranking, badges, and editorials, subject to Arena permissions and availability
-  ([NOCA #114](https://git.lobato.org:10880/dclobato/noca/issues/114),
-  [#115](https://git.lobato.org:10880/dclobato/noca/issues/115),
+- Badges and editorials, subject to Arena permissions and availability
+  ([NOCA #115](https://git.lobato.org:10880/dclobato/noca/issues/115),
   and [#116](https://git.lobato.org:10880/dclobato/noca/issues/116)).
 
 ## Development
