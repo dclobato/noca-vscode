@@ -14,3 +14,14 @@ coverage/**
 tests/**
 
 scripts/**
+
+# Project automation and local agent/credential configuration
+.github/**
+.gitea/**
+.agents/**
+.codex/**
+.aws/**
+.git/**
+dist/**
+**/*.swp
+**/*.swo

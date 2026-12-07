@@ -125,7 +125,7 @@
     "compile": "tsc",
     "watch": "tsc --watch",
     "vscode:prepublish": "npm run compile",
-    "package": "vsce package",
+    "package": "node scripts/package-vsix.cjs",
     "test": "npm run compile && node --test tests/*.test.cjs",
     "prepare:renderer": "node scripts/renderer-assets.cjs",
     "check:arena-assets": "node scripts/renderer-assets.cjs --check-arena",

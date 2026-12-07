@@ -1,0 +1,74 @@
+name: Release VSIX
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing version tag, for example v1.0.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+# Re-runs for one tag cannot race with its original publication. Independent
+# tags have independent groups, so one release does not replace another.
+concurrency:
+  group: release-vsix-${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish tagged VSIX
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      VERSION_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version || github.ref_name }}
+
+    steps:
+      - name: Validate tag format
+        shell: bash
+        run: |
+          if [[ ! "$VERSION_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo 'Expected a version tag in the form vX.Y.Z.' >&2
+            exit 1
+          fi
+
+      - name: Checkout tagged commit
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.VERSION_TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Validate manifest and tag
+        run: node scripts/release-vsix.cjs validate "$VERSION_TAG"
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      # Validate the exact tagged commit, even when no branch CI run preceded it.
+      - name: Typecheck
+        run: npm run check
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Build and verify VSIX and checksum
+        run: node scripts/release-vsix.cjs build "$VERSION_TAG"
+
+      - name: Publish repository release
+        env:
+          # Gitea exposes its job token and the github context is a compatible alias.
+          RELEASE_TOKEN: ${{ secrets.GITEA_TOKEN || github.token || secrets.GITHUB_TOKEN }}
+        run: node scripts/release-vsix.cjs publish "$VERSION_TAG"

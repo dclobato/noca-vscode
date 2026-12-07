@@ -1,47 +1,60 @@
 # NOCA Arena for Visual Studio Code
 
-The official [NOCA](https://git.lobato.org:10880/dclobato/noca) extension for
+The official [NOCA](https://github.com/dclobato/noca) extension for
 Visual Studio Code connects your editor to Arena, the competitive programming
 training platform. Submit solutions and receive online judge verdicts without
 leaving the editor.
 
-> [!NOTE]
-> Local token management, authenticated profile and the initial problem
-> catalogue UI are implemented. The profile has been tested with a real Arena
-> instance, and catalogue search has been tested against NOCA #110. The
-> statement preview and workspace preparation use the tested #111 package.
-> Workspace preparation imports public files into a new local folder.
-> Free-practice submission and background verdict tracking are implemented
-> against NOCA #112 and #113. Submission tracking and browser navigation
-> were exercised on a live Arena; the local submission archive is covered
-> by fixture-based tests. Personal ranking (NOCA #114), original submission
-> source retrieval (NOCA #413), earned badges (NOCA #115) and editorial
-> retrieval (NOCA #116) are implemented
-> and covered by fixture-based tests.
+## Current capabilities
 
-## Features
+The extension runs in the desktop VS Code UI extension host. It supports
+free-practice submissions, problem browsing and import, offline workspace
+statements and saved verdicts, plus authenticated personal Arena views.
+Individual online features require the corresponding capability on the
+configured Arena token; no feature assumes authorization from another one.
 
-The initial release targets the following workflow on Windows and Linux using
-the same TypeScript extension. macOS is also a planned desktop target.
+| Feature | Where to use it | Token capability |
+| --- | --- | --- |
+| Configure, replace, manage or remove the local token | Command Palette, **Connection** sidebar and status bar | None for local management |
+| My Profile / Validate Token | Arena sidebar or token-management menu | `profile:read` |
+| Problem catalogue (search, filters, ordering, pagination and personal indicators) | **Problems** | `problems:search` |
+| Online statement and public samples; prepare a workspace with an optional solution file | Problem catalogue / **Prepare Workspace** | `problems:package` |
+| Restore a prepared workspace, open its statement and inspect saved class context | **Open Workspace Problem** | None for the offline snapshot; `problems:package` for **Refresh Arena Context** |
+| Read an authorized editorial with local Markdown, math and diagrams | **Open Editorial**, catalogue or statement | `editorials:read` |
+| Submit the active or associated solution, including unsaved changes; retry an uncertain submission | **Submit Solution** / **Retry Pending Submission** | `problems:package`, `submissions:create` |
+| Track and look up a submission, inspect verdict details, diagnostics and output comparisons | Background tracking / **Look Up Submission** | `submissions:verdict` |
+| Open the web detail page by submission UUID | **Open Submission in Browser** | None in the extension (browser login may be required) |
+| Reopen saved receipts and verdict snapshots offline | **Saved Submissions** | None |
+| Retrieve the exact original submitted source by UUID, or from live verdict details | **Retrieve Submission Source** | `submissions:source` |
+| Personal ranking and ranking neighborhood | **My Ranking** | `ranking:read` |
+| Current achievements, with related problem, verdict and source actions | **My Badges** | `badges:read`; each related action has its own capability |
 
-- Configure your Arena server and personal access token.
-- Submit the current editor's source code by its public Arena problem number,
-  including changes you haven't saved yet.
-- Detect the programming language and ask you to choose among supported
-  variants when necessary, such as CPython and PyPy.
-- Track the submission and display the official verdict without blocking the
-  editor. Show execution time, memory usage, and compilation diagnostics when
-  the server makes them available.
-- Look up a previous submission by ID and open its details in Arena.
-- Retrieve your own previously submitted source code by ID, independently of
-  verdict access.
-- View your personal ranking and its permitted neighborhood in Arena.
-- View your current achievements and open their associated problems,
-  verdicts or original submissions when authorized.
-- Read authorized problem editorials without leaving VS Code.
+The **NOCA Arena: About** command reports available features. The extension
+never runs an online judge locally: NOCA's existing AutoJudge infrastructure
+evaluates online submissions. Class-submission selection, a dedicated class
+problem-set browser and integrated local sample execution remain separate
+planned features.
 
-The extension does not run an online judge locally. NOCA's existing AutoJudge
-infrastructure evaluates each submission.
+The extension targets VS Code 1.95+ on Windows and Linux; the VSIX uses no
+platform-specific native extension binaries and macOS is a planned desktop
+target. Profile, catalogue and submission/verdict interactions have been
+exercised against a live Arena during development. The implemented client
+contract has fixture-based coverage, and the shared Markdown renderer has
+an optional real-Chromium smoke test.
+
+## Installation
+
+Download the versioned `noca-arena-X.Y.Z.vsix` from the repository's
+[Releases](https://github.com/dclobato/noca-vscode/releases) page
+when a tagged release is available. In VS Code, run **Extensions: Install
+from VSIX...** and choose the downloaded file, or run:
+
+```sh
+code --install-extension noca-arena-X.Y.Z.vsix
+```
+
+Each automated release includes a `.sha256` file for integrity verification.
+The extension does not require a separate local NOCA or Docker installation.
 
 ## Workflow
 
@@ -61,24 +74,31 @@ Use an Arena server that supports the required operations:
    Enter the problem number and confirm the language.
 4. Continue coding while the extension tracks the submission in the background.
 
-A successful submission could look like this:
+A successful submission produces separate VS Code notifications and a
+verdict tab, not terminal output. For example, the registration
+notification reports:
 
 ```text
-NOCA Arena — Problem #1024
-Submitting solution.cpp (C++23)...
+Arena submission registered: 3fafeb4a-8664-4dd0-812c-0725d90fb063 (QUEUED).
+```
 
-Submission 3fafeb4a-8664-4dd0-812c-0725d90fb063
-Status: Judging...
+The background progress notification shows the current judgment status.
+If the submission is accepted, the extension opens the result tab
+(`Arena #1024: AC`) with information such as the following illustrative
+values:
 
-✓ Accepted
-Time: 42 ms
-Memory: 3277 kB
+```text
+Problem #1024
+
+AC — Accepted
+Wall time    42 ms
+Peak memory  3277 KB
 ```
 
 ## Problem catalogue
 
 The NOCA Arena icon in the VS Code Activity Bar opens a native action menu
-for catalogue, profile, ranking, badges, workspace and connection commands.
+for catalogue, editorial, profile, ranking, badges, workspace and connection commands.
 
 Run **NOCA Arena: Problems** with a token granting `problems:search`.
 The catalogue opens in a VS Code tab, with text search, advanced filters,
@@ -322,71 +342,93 @@ created for an untitled solution or a file outside a trusted local workspace.
 
 ## Architecture
 
-The extension is a client of a versioned Arena REST API. Both the browser and
-the extension use the same Arena submission service and judging infrastructure.
+The extension is a native TypeScript VS Code extension. `extension.ts`
+activates the UI-side host, wires commands, the Activity Bar tree and status
+bar, and coordinates credential lifetime. Features are implemented as
+credential-bound controllers rather than browser sessions or web scraping.
 
 ```text
-┌─────────────────────────────┐
-│ VS Code — NOCA Arena        │
-│                             │
-│ Editor + secure token store │
-│ HTTP client                 │
-└──────────────┬──────────────┘
-               │
-             HTTPS
-               │
-┌──────────────▼──────────────┐
-│ Arena REST API /api/v1      │
-│                             │
-│ Token authentication        │
-│ Capability checks           │
-│ Audit logging               │
-│ Submission service         │
-└──────────────┬──────────────┘
-               │
-┌──────────────▼──────────────┐
-│ Existing judging workflow   │
-│ AutoJudge                   │
-└─────────────────────────────┘
+VS Code desktop
+  Native commands, sidebar, status bar and editor
+                           │
+                           ▼
+  Extension host (feature controllers and validated models)
+    ├─ Connection, profile, ranking and badges
+    ├─ Catalogue, packages, statements, workspace and editorials
+    ├─ Submissions, retry, verdicts, archive and source retrieval
+    │
+    ├─ Webviews ← validated data / context-bound action messages
+    │     Read-only content + local Markdown renderer (no token)
+    ├─ SecretStorage ← bound token and retry record
+    ├─ Trusted workspace ← public files, association, saved results
+    └─ ArenaClient / authenticated HTTPS REST
+                           │
+                           ▼
+             NOCA Arena /api/v1 (configured deployment)
+       Token authentication, capabilities, audit and domain rules
+              │                    │                    │
+              ▼                    ▼                    ▼
+       Problem/editorial     Submission + judge   Ranking/badges
+          services               AutoJudge          read services
 ```
 
-The extension uses VS Code's SecretStorage API for access tokens, binds each
-token to its configured server, and authenticates over HTTPS (HTTP is allowed for literal IP addresses in
-10.0.0.0/8 for local testing; traffic is not encrypted). It will not store
-tokens in workspace settings, source files, or logs. Arena remains responsible
-for authorization, token expiration and revocation, problem visibility, and
-the applicable submission and language policies.
+### Responsibilities and modules
 
-The first REST operations are consolidated in the [API contract](docs/API_CONTRACT.md),
-following the corresponding NOCA issues. The client is tested with an injectable
-mock transport until the operations are available.
-The extension will not depend on HTML scraping or browser session cookies.
+| Layer | Implementation |
+| --- | --- |
+| Activation and navigation | `extension.ts`, `arena-menu.ts` — command registration, connection status, credential-change cleanup and view composition |
+| Credential boundary | `credentials.ts` — VS Code SecretStorage, server binding, finite retention and revocation/expiry handling |
+| REST and validation | `api-client.ts`, `api-contract.ts`, validated query/model modules — typed requests, safe response projection, cancellation, errors and independent capabilities |
+| Problem practice | `problem-browser*`, `problem-package.ts`, `problem-statement.ts`, `problem-workspace.ts`, `workspace-flow.ts`, `local-problem.ts`, `local-statement.ts` — search, ZIP validation, safe imports and offline previews |
+| Submissions and verdicts | `submission-plan.ts`, `submission-flow.ts`, `verdict-*`, `submission-archive.ts`, `workspace-archive.ts`, `submission-source.ts` — idempotent submission, cancellable verdict polling, archive and explicit source retrieval |
+| Personal data and editorials | `profile-card.ts`, `ranking-*`, `badge-*`, `editorial-*` — independent, credential-bound views and live authorization |
+| Webview rendering | `*-view.ts`, `markdown-view.ts`, `media/` — escaped/inert rendering, CSP, local scripts, Markdown/KaTeX/Mermaid/Graphviz shared by statements and editorials |
+
+The host owns credentials and all authenticated HTTP requests. Webviews
+receive validated data and context-bound action references, not the token;
+messages from a view cannot choose an arbitrary credential or deployment.
+Public badge PNGs have a separate credential-free fetch path restricted to
+that Arena's public badge asset origin. All Markdown rendering libraries
+are built from locked npm packages and shipped in the VSIX, rather than
+loaded from websites or CDNs. See [renderer details](docs/RENDERER.md).
+
+### Data boundaries and persistence
+
+| Location | What is stored |
+| --- | --- |
+| VS Code SecretStorage | Local token, bound server and retention deadline; pending submission idempotency metadata and source hash (not source code) |
+| Trusted local workspace | Public problem statement/examples, optional solution, `.noca-arena.json` association and dated context, `.noca-arena/submissions/` verdict snapshots |
+| Extension host and webview memory | Live profile, ranking, badges, authorized editorials and results; in-flight source snapshot/retrieval. The extension does not persist retrieved source automatically; an explicitly opened native editor follows normal VS Code backup/save behavior. |
+| VSIX installation | Compiled extension, static UI and bundled offline renderer assets; no user data |
+
+The configured server comes from global VS Code configuration, not
+workspace files. Tokens are never written to workspace settings, source
+files or logs. HTTPS is required except for literal IPv4 addresses in
+`10.0.0.0/8` used in local testing (HTTP traffic is not encrypted).
+The server remains authoritative for token validity/revocation, account
+capabilities, visibility, release policies, languages and submission
+eligibility. Live personalized panels close on credential/server changes;
+offline workspace snapshots remain explicitly dated and are not proof of
+current authorization. The extension never uses browser session cookies or
+HTML scraping. The [client API contract](docs/API_CONTRACT.md) documents
+operations, payloads, safety limits and error behavior.
 
 ## Roadmap and NOCA dependencies
 
-Development of the extension and server-side support can progress independently
-once the contract is agreed. The extension can use mock responses until the
-Arena API is available.
+The REST client, authentication, free-practice submission, verdicts, problem
+catalogue/import, editorials, source recovery, personal ranking and badges
+are implemented ([#1–#4, #6, #10–#13](https://github.com/dclobato/noca-vscode/issues)).
+Their server contracts are listed in [API_CONTRACT.md](docs/API_CONTRACT.md).
 
-| Extension issue | Dependency in NOCA |
-| --- | --- |
-| [#1 — API contract](https://git.lobato.org:10880/dclobato/noca-vscode/issues/1) | [#92 Token umbrella](https://git.lobato.org:10880/dclobato/noca/issues/92), [#93 Token model](https://git.lobato.org:10880/dclobato/noca/issues/93), [#112 Submission API](https://git.lobato.org:10880/dclobato/noca/issues/112), [#113 Verdict API](https://git.lobato.org:10880/dclobato/noca/issues/113) |
-| [#2 — Token configuration](https://git.lobato.org:10880/dclobato/noca-vscode/issues/2) | [#97 Profile tab](https://git.lobato.org:10880/dclobato/noca/issues/97), [#98 Token management](https://git.lobato.org:10880/dclobato/noca/issues/98), [#99 Individual revocation](https://git.lobato.org:10880/dclobato/noca/issues/99), [#100 Admin revocation](https://git.lobato.org:10880/dclobato/noca/issues/100) |
-| [#3 — Submit solutions](https://git.lobato.org:10880/dclobato/noca-vscode/issues/3) | [#112 Submission API](https://git.lobato.org:10880/dclobato/noca/issues/112) |
-| [#4 — Track verdicts](https://git.lobato.org:10880/dclobato/noca-vscode/issues/4) | [#113 Verdict API](https://git.lobato.org:10880/dclobato/noca/issues/113) |
-| [#5 — Test and distribute](https://git.lobato.org:10880/dclobato/noca-vscode/issues/5) | Working Arena token and submission APIs |
+Remaining work:
 
-All token-authenticated operations also depend on
-[NOCA #101 — Arena token auditing](https://git.lobato.org:10880/dclobato/noca/issues/101).
+- [#5 — Multiplatform testing and distribution](https://github.com/dclobato/noca-vscode/issues/5): release automation is provided below; desktop platform checks and any Marketplace/Open VSX publication are separate.
+- [#7 — Class problem-set submission](https://github.com/dclobato/noca-vscode/issues/7): explicit destination selection rather than free practice.
+- [#8 — Local example execution](https://github.com/dclobato/noca-vscode/issues/8): run solutions against public samples in an integrated panel.
+- [#9 — Class problem-set browsing](https://github.com/dclobato/noca-vscode/issues/9): navigate assigned exercise lists; the current workspace only displays saved/refreshed assignment context.
 
-Future Arena features include:
-
-- [#6 — Problem search and example import](https://git.lobato.org:10880/dclobato/noca-vscode/issues/6),
-  based on [NOCA #110](https://git.lobato.org:10880/dclobato/noca/issues/110)
-  and [NOCA #111](https://git.lobato.org:10880/dclobato/noca/issues/111).
-- [#7 — Class problem-set submissions](https://git.lobato.org:10880/dclobato/noca-vscode/issues/7),
-  with explicit selection of a problem set instead of private practice.
-- Local example testing, problem-to-file associations, and submission history.
+All authenticated operations also depend on
+[NOCA #101 — Arena token auditing](https://github.com/dclobato/noca/issues/101).
 
 ## Development
 
@@ -427,58 +469,95 @@ Successful validation opens a VS Code profile card with the name, username, avat
 password age and change date, login methods and local credential retention.
 The card closes when the local credential is removed, replaced or expires.
 
-Use `npm run watch` to rebuild when TypeScript files change. The initial project
-layout is:
+Use `npm run watch` to rebuild when TypeScript files change. The repository
+layout groups implementation by feature and keeps generated files out of Git:
 
 ```text
 noca-vscode/
-├── .vscode/          # Local extension debugging and build tasks
-├── src/
-│   ├── extension.ts  # Extension activation and commands
-│   ├── credentials.ts # Local credential lifecycle
-│   ├── api-contract.ts # REST types
-│   ├── api-client.ts # HTTP client
-│   ├── profile-card.ts # Authenticated profile view
-│   ├── problem-query.ts # Catalogue query and validation
-│   ├── problem-browser.ts # Catalogue webview controller
-│   ├── problem-browser-view.ts # Catalogue UI
-│   ├── problem-package.ts # Read public ZIP and context
-│   ├── problem-statement.ts # Statement tab lifecycle
-│   ├── problem-workspace.ts # Safe workspace import
-│   ├── local-problem.ts # Read an existing prepared workspace
-│   ├── local-statement.ts # Restore local statement tabs
-│   ├── submission-plan.ts # Languages, payload and retry record
-│   ├── submission-flow.ts # Submission commands and confirmations
-│   ├── verdict-flow.ts    # Background tracking and verdict commands
-│   ├── verdict-model.ts   # Validated wire model and labels
-│   ├── verdict-poll.ts    # Cancellable polling and backoff
-│   ├── verdict-view.ts    # Read-only diagnostics and bounded diff
-│   ├── submission-archive.ts # Versioned result JSON
-│   ├── workspace-archive.ts  # Origin workspace validation
-│   ├── workspace-flow.ts # Folder/language picker and editor setup
-│   └── statement-view.ts # Statement webview shell
-├── media/            # Renderer scripts and generated offline assets
-├── scripts/          # Renderer build and pin comparison
-├── tests/            # Offline fixtures and automated tests
-├── docs/             # Consolidated client API contract
-├── package.json      # Extension manifest and build scripts
-├── package-lock.json # Locked development dependencies
-└── tsconfig.json     # TypeScript compiler configuration
+├── .github/workflows/        # Branch CI and version-tag VSIX releases
+├── .vscode/                  # Local extension debugging and tasks
+├── src/                      # Native extension host, flows, models, views
+│   ├── extension.ts          # Activation / composition root
+│   ├── arena-menu.ts          # Native navigation
+│   ├── credentials.ts        # Local credential lifecycle
+│   ├── api-client.ts         # REST transport
+│   ├── api-contract.ts       # API models
+│   ├── problem-*, local-*    # Catalogue, packages, workspace statements
+│   ├── workspace-*, submission-*, verdict-* # Practice, retries, results
+│   ├── profile-card.ts       # Profile presentation
+│   ├── ranking-*, badge-*, editorial-*      # Independent personal views
+│   └── markdown-view.ts, statement-view.ts  # Shared rendering shell
+├── media/                    # Static UI and renderer helpers
+│   ├── markdown-renderer.js  # Shared inert Markdown/math/diagram pipeline
+│   ├── statement.js          # Statement presentation and workspace actions
+│   ├── editorial.js          # Editorial presentation
+│   └── vendor/               # Generated, pinned browser distributions/fonts
+├── scripts/                  # Asset preparation, browser smoke, VSIX/release tooling
+├── tests/                    # Node tests and offline API/ZIP fixtures
+├── docs/                     # API contract and renderer maintenance
+├── package.json              # Extension manifest and build scripts
+├── package-lock.json         # Locked dependencies
+├── tsconfig.json             # TypeScript compiler configuration
+├── out/                      # Generated JavaScript (ignored)
+└── dist/                     # Release VSIX and checksum (ignored)
 ```
 
-## Distribution
+## Distribution and automation
 
-The intended distribution is a single platform-independent VSIX package, with
-no native extension binaries. You can build it for local installation using:
+The package is a single, platform-independent VSIX with the compiled
+TypeScript, runtime ZIP reader and offline rendering assets. To build for
+local installation (without publishing anything):
 
 ```sh
+npm ci
 npm run package
 ```
 
-The development package may prompt for confirmation because the extension's
-license has not been selected yet. The publisher ID in `package.json` is also
-provisional. Both must be settled before publication.
+The package script supplies Gitea-compatible README link bases automatically.
+The resulting `noca-arena-X.Y.Z.vsix` can be installed from disk. The
+publisher ID and licensing status must be settled separately before any
+Marketplace publication; this repository's workflow does not publish to
+Visual Studio Marketplace, Open VSX or a Docker registry.
 
-The published extension will be available through the Visual Studio Marketplace
-once the Arena integration and release checks are complete. Open VSX may also
-be supported.
+### Continuous integration
+
+[CI](.github/workflows/ci.yml) runs on every branch push (all branches) or
+manual dispatch. It checks out the pushed revision, sets up Node.js 22,
+installs the exact locked dependencies with `npm ci`, runs the TypeScript
+check and the complete automated Node test suite. One push containing
+multiple commits validates the pushed head, as usual for Actions. A tagged
+release independently validates its exact commit, so the release does not
+rely on a previous branch run. The real-browser renderer smoke test remains
+an additional local check ([instructions](docs/RENDERER.md)).
+
+### Version-tag releases
+
+[Release VSIX](.github/workflows/release.yml) runs when a version tag is
+pushed. It accepts only the stable `vX.Y.Z` format and requires the numeric
+version to match `package.json` and `package-lock.json`. The workflow checks
+out that tag, repeats typechecking and tests, builds with tag-specific README
+links, verifies the VSIX contents and calculates SHA-256. It creates a draft
+repository release, attaches the VSIX and its `.sha256` file, and publishes
+only when both attachments are present. Re-running the same tag can resume
+a draft; completed releases are not overwritten automatically.
+
+For example, to prepare a new patch version (from `1.0.0`):
+
+```sh
+npm version patch --no-git-tag-version
+git add package.json package-lock.json
+git commit -m "chore: bump extension version to 1.0.1"
+git tag v1.0.1
+git push origin main
+git push origin v1.0.1
+```
+
+For the first release of an already versioned commit, create the matching
+tag without changing its version again. Tags are intentionally created by
+the maintainer, not by CI. A manual workflow dispatch may retry an existing
+version tag if needed. Both workflows use the GitHub Actions-compatible
+`.github/workflows/` format, supported by the project's Gitea instance.
+Publishing uses the host's REST release API and the built-in Actions job
+token (`contents: write`); no Docker credentials or additional release token
+is required. Repository Actions must be enabled, an `ubuntu-latest` runner
+must be available, and the job token must be allowed to write releases.
