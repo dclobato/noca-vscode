@@ -1,5 +1,6 @@
-import { CreateSubmission, Profile, Submission, SubmissionDetails } from "./api-contract";
+import { CreateSubmission, ProblemPage, ProblemQuery, Profile, Submission, SubmissionDetails } from "./api-contract";
 import { Credential, normalizeServer } from "./credentials";
+import { isProblemPage, parseProblemQuery, problemQueryString } from "./problem-query";
 
 export class ArenaError extends Error {
   constructor(message: string, readonly status?: number, readonly retryAfter?: string) {
@@ -66,6 +67,14 @@ export class ArenaClient {
 
   getProfile(): Promise<Profile> {
     return this.request("/users/me", "GET");
+  }
+
+  async listProblems(query: ProblemQuery = {}): Promise<ProblemPage> {
+    const validated = parseProblemQuery(query);
+    if (!validated) { throw new ArenaError("Invalid problem search filters."); }
+    const result = await this.request<unknown>("/problems?" + problemQueryString(validated), "GET");
+    if (!isProblemPage(result)) { throw new ArenaError("Arena returned an unexpected problem list."); }
+    return result;
   }
 
   createSubmission(arenaNumber: number, body: CreateSubmission, idempotencyKey: string): Promise<Submission> {

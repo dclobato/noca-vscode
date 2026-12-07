@@ -45,6 +45,10 @@
       {
         "command": "nocaArena.tokenStatus",
         "title": "NOCA Arena: Manage Local Token"
+      },
+      {
+        "command": "nocaArena.problems",
+        "title": "NOCA Arena: Problems"
       }
     ],
     "configuration": {

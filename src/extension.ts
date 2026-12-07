@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { ArenaClient, ArenaError } from "./api-client";
 import { isProfile, renderProfileCard } from "./profile-card";
+import { ProblemBrowser } from "./problem-browser";
 import { CREDENTIAL_KEY, CredentialStore, isArenaToken, normalizeServer, DEFAULT_RETENTION, Retention, RETENTION_HOURS } from "./credentials";
 
 function expirationLabel(expiresAt: number | null): string {
@@ -40,6 +41,7 @@ function configuredServer(): string | undefined {
 
 export function activate(context: vscode.ExtensionContext): void {
   const store = new CredentialStore(context.secrets);
+  const problems = new ProblemBrowser(configuredServer, () => store.read());
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right);
   status.command = "nocaArena.tokenStatus";
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -57,7 +59,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const credential = await store.read();
     if (disposed || generation !== refreshGeneration) { return; }
     clearTimeout(timer);
-    if (!credential) { closeProfile(); }
+    if (!credential) { closeProfile(); problems.dispose(); }
     status.text = credential ? "$(lock) NOCA Arena" : "$(unlock) NOCA Arena";
     status.tooltip = credential
       ? `Local token retention: ${expirationLabel(credential.expiresAt)}. Click to manage.`
@@ -97,6 +99,7 @@ export function activate(context: vscode.ExtensionContext): void {
     await vscode.workspace.getConfiguration("nocaArena").update("serverUrl", server, vscode.ConfigurationTarget.Global);
     const credential = await store.save(server, token.trim(), retention);
     closeProfile();
+    problems.dispose();
     await refresh();
     void vscode.window.showInformationMessage(
       `Arena token saved locally. Retention: ${expirationLabel(credential.expiresAt)}. Remove it before leaving a shared computer.`);
@@ -143,6 +146,7 @@ export function activate(context: vscode.ExtensionContext): void {
   async function remove(): Promise<void> {
     await store.remove();
     closeProfile();
+    problems.dispose();
     await refresh();
     void vscode.window.showInformationMessage("Arena token removed from this computer. The server token has not been revoked.");
   }
@@ -161,8 +165,13 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     status,
+    problems,
     { dispose: () => { disposed = true; clearTimeout(timer); closeProfile(); } },
-    context.secrets.onDidChange(event => { if (event.key === CREDENTIAL_KEY) { closeProfile(); void run(refresh); } }),
+    vscode.workspace.onDidChangeConfiguration(event => {
+      if (event.affectsConfiguration("nocaArena.serverUrl")) { problems.dispose(); }
+    }),
+    context.secrets.onDidChange(event => { if (event.key === CREDENTIAL_KEY) { closeProfile(); problems.dispose(); void run(refresh); } }),
+    vscode.commands.registerCommand("nocaArena.problems", () => run(() => problems.open())),
     vscode.commands.registerCommand("nocaArena.configureToken", () => run(configure)),
     vscode.commands.registerCommand("nocaArena.validateToken", () => run(validate)),
     vscode.commands.registerCommand("nocaArena.removeToken", () => run(remove)),

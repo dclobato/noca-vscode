@@ -15,10 +15,10 @@ instance. Other operations are implemented in NOCA independently.
 | [NOCA #415](https://git.lobato.org:10880/dclobato/noca/issues/415) | GET /api/v1/problem-sets | problem_sets:list | 200, paginated sets |
 | [NOCA #416](https://git.lobato.org:10880/dclobato/noca/issues/416) | GET /api/v1/problem-sets/{problem_set_id}/problems | problem_sets:problems | 200, paginated problems |
 
-The profile, submission and verdict operations have typed client methods in
+The profile, submission, verdict and catalogue operations have typed client methods in
 [src/api-contract.ts](../src/api-contract.ts) and [src/api-client.ts](../src/api-client.ts).
-The profile uses the actual REST client directly. The remaining operations
-are recorded for subsequent problem discovery and destination selection work.
+The catalogue uses the actual REST client directly. The remaining operations
+are recorded for subsequent package and destination selection work.
 
 ## Authentication and local retention
 
@@ -80,5 +80,5 @@ Run `npm test` for credential lifecycle tests and the injectable Fetch mock in
 [tests/mock-arena.cjs](../tests/mock-arena.cjs). It exercises success fixtures
 and configurable RFC 9457 errors without network traffic or real credentials.
 It is test-only, not an alternate API mode available to installed extensions.
-Real profile integration has been validated; catalogue, package, submission
+Real profile and catalogue integration has been validated; package, submission
 and verdict UI remain planned.

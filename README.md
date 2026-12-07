@@ -6,8 +6,8 @@ training platform. Submit solutions and receive online judge verdicts without
 leaving the editor.
 
 > [!NOTE]
-> Local token management and authenticated profile are implemented and tested
-> against a real Arena instance. The initial REST client is ready; catalogue,
+> Local token management, authenticated profile and the problem catalogue UI
+> are implemented and tested against a real Arena instance. Package import,
 > submission and verdict UI are planned. The first release focuses on Arena.
 
 ## Features
@@ -56,6 +56,17 @@ Status: Judging...
 Time: 42 ms
 Memory: 3.2 MiB
 ```
+
+## Problem catalogue
+
+Run **NOCA Arena: Problems** with a token granting `problems:search`.
+The catalogue opens in a VS Code tab, with text search, advanced filters,
+server-side ordering and pagination. It displays the metadata, personal
+indicators, statistics and difficulty returned by NOCA #110.
+Category and collection filters use slugs; source uses its exact catalogue
+value. Collection/source suggestions are derived from already loaded results,
+not a complete catalogue. A problem title opens its Arena web page until
+the in-editor statement and example import from #111 is ready.
 
 ## Architecture
 
@@ -178,7 +189,10 @@ noca-vscode/
 │   ├── credentials.ts # Local credential lifecycle
 │   ├── api-contract.ts # REST types
 │   ├── api-client.ts # HTTP client
-│   └── profile-card.ts # Authenticated profile view
+│   ├── profile-card.ts # Authenticated profile view
+│   ├── problem-query.ts # Catalogue query and validation
+│   ├── problem-browser.ts # Catalogue webview controller
+│   └── problem-browser-view.ts # Catalogue UI
 ├── tests/            # Offline fixtures and automated tests
 ├── docs/             # Consolidated client API contract
 ├── package.json      # Extension manifest and build scripts

@@ -81,3 +81,51 @@ export interface ProblemDetail {
   instance?: string;
   errors?: Array<{ location: string; field: Array<string | number>; type: string }>;
 }
+
+export const PROBLEM_LANGUAGES = ["pt", "en", "es"] as const;
+export const JUDGE_TYPES = ["standard", "interactive", "checker"] as const;
+export const PROBLEM_SORTS = ["relevance", "number_asc", "number_desc", "title_asc", "title_desc",
+  "rating_asc", "rating_desc", "solvers_asc", "solvers_desc", "favorites_asc", "favorites_desc",
+  "source_asc", "source_desc"] as const;
+export type StatementLanguage = typeof PROBLEM_LANGUAGES[number];
+export type JudgeType = typeof JUDGE_TYPES[number];
+export type ProblemSort = typeof PROBLEM_SORTS[number];
+
+export interface ProblemQuery {
+  search?: string;
+  category_slugs?: string[];
+  collection?: string;
+  language?: StatementLanguage;
+  judge_type?: JudgeType;
+  source?: string;
+  sort_by?: ProblemSort;
+  limit?: number;
+  offset?: number;
+}
+
+export interface NamedSlug { slug: string; name: string }
+
+export interface ProblemSummary {
+  arena_number: number;
+  title: string;
+  author: string | null;
+  source: string | null;
+  statement_language: StatementLanguage | null;
+  judge_type: JudgeType;
+  collection: NamedSlug | null;
+  categories: NamedSlug[];
+  difficulty: { value: number | null; state: "measured" | "estimated" | "unknown" };
+  attempted_users: number | null;
+  solved_users: number | null;
+  ac_rate: number | null;
+  favorite_users: number | null;
+  is_solved: boolean;
+  is_favorite: boolean;
+}
+
+export interface ProblemPage {
+  total: number;
+  limit: number;
+  offset: number;
+  items: ProblemSummary[];
+}

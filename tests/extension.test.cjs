@@ -54,6 +54,7 @@ test('configuration UI preselects two hours, permits forever, and removes token'
       async showWarningMessage(message) { assert.fail(message); }
     },
     workspace: {
+      onDidChangeConfiguration: () => ({ dispose() {} }),
       getConfiguration: () => ({
         inspect: () => ({ globalValue: server, workspaceValue: 'https://wrong.example' }),
         update: async (_, value, target) => { assert.equal(target, 1); server = value; }
