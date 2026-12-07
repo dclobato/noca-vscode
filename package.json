@@ -2,7 +2,7 @@
   "name": "noca-arena",
   "displayName": "NOCA Arena",
   "description": "Submit competitive programming solutions to NOCA Arena from Visual Studio Code.",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "publisher": "noca",
   "engines": {
     "vscode": "^1.95.0"
