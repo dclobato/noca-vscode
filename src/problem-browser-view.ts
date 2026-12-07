@@ -168,9 +168,14 @@ footer { display: flex; justify-content: space-between; align-items: center; fle
       const title = cell(row, '', 'title');
       const link = document.createElement('button');
       link.type = 'button'; link.className = 'problem-link'; link.textContent = problem.title;
-      link.title = 'Open problem in Arena (browser)';
+      link.title = 'Open statement in VS Code';
       link.addEventListener('click', () => vscode.postMessage({type:'openProblem', arena_number:problem.arena_number}));
       title.append(link);
+      const browser = document.createElement('button');
+      browser.type = 'button'; browser.textContent = '↗'; browser.className = 'problem-link';
+      browser.title = 'Open in Arena browser'; browser.setAttribute('aria-label', 'Open problem in browser');
+      browser.addEventListener('click', () => vscode.postMessage({type:'openProblemInBrowser', arena_number:problem.arena_number}));
+      title.append(document.createTextNode(' '), browser);
       if (problem.judge_type !== 'standard') title.append(chip(problem.judge_type === 'interactive' ? 'Interactive' : 'Checker', 'kind'));
       const meta = [problem.author, problem.collection && problem.collection.name, problem.statement_language && problem.statement_language.toUpperCase()].filter(Boolean);
       if (meta.length) { const sub = document.createElement('small'); sub.textContent = meta.join(' · '); title.append(document.createElement('br'), sub); }

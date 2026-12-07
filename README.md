@@ -6,9 +6,12 @@ training platform. Submit solutions and receive online judge verdicts without
 leaving the editor.
 
 > [!NOTE]
-> Local token management, authenticated profile and the problem catalogue UI
-> are implemented and tested against a real Arena instance. Package import,
-> submission and verdict UI are planned. The first release focuses on Arena.
+> Local token management, authenticated profile and the initial problem
+> catalogue UI are implemented. The profile has been tested with a real Arena
+> instance, and catalogue search has been tested against NOCA #110. The
+> statement preview uses the #111 package; its live integration is pending.
+> Workspace preparation imports public files into a new local folder.
+> Submission and verdict UI are planned.
 
 ## Features
 
@@ -65,8 +68,39 @@ server-side ordering and pagination. It displays the metadata, personal
 indicators, statistics and difficulty returned by NOCA #110.
 Category and collection filters use slugs; source uses its exact catalogue
 value. Collection/source suggestions are derived from already loaded results,
-not a complete catalogue. A problem title opens its Arena web page until
-the in-editor statement and example import from #111 is ready.
+not a complete catalogue. A problem title opens its statement and public examples in an editor tab via
+NOCA #111; the separate arrow opens its Arena web page. The token also needs
+`problems:package` for in-editor viewing. The statement, explanations, images,
+KaTeX, Mermaid and Graphviz are rendered locally; see
+[the renderer maintenance guide](docs/RENDERER.md).
+
+### Prepare a workspace
+
+Click **Prepare Workspace** in a statement tab. Choose a parent folder and
+an allowed Arena language variant (or choose to import only the public files).
+The extension downloads the complete package again and creates a fresh
+`arena-<number>` directory. If it already exists, a numbered suffix is added;
+existing files are never overwritten. The solution, when requested, opens
+beside the statement. Public sample files are kept with their original bytes
+and filenames, including interactive transcripts and optional explanations.
+
+A small `.noca-arena.json` file associates the solution with its problem
+number, server and language ID for future submission/testing commands.
+No token or personalized `submission_context.json` is written to disk.
+The downloaded ZIP itself is never saved. No source code is executed.
+
+When you open a prepared problem folder in a new, trusted VS Code workspace,
+the extension automatically restores the statement from the local files,
+without downloading it again. If no editor is active, it also opens the
+associated solution beside the statement. Run **NOCA Arena: Open Workspace
+Problem** at any time from the prepared folder or its solution file.
+The local preview works offline, without an Arena token; it is a snapshot,
+not an updated authorization or server state. Previously prepared folders
+are supported. Automatic restoration does not bypass Workspace Trust. For repeated practice,
+trust a dedicated parent directory using **Workspaces: Manage Workspace Trust**
+so newly created problem folders inherit trust.
+
+
 
 ## Architecture
 
@@ -142,8 +176,9 @@ Future Arena features include:
 
 ## Development
 
-The extension uses TypeScript, npm, and the native VS Code Extension API. It has
-no runtime dependencies.
+The extension uses TypeScript, npm, and the native VS Code Extension API.
+Its ZIP reader is a pure-JavaScript runtime dependency; the pinned rendering
+assets are copied from npm packages into the VSIX at build time.
 
 Prerequisites: VS Code 1.95 or later and Node.js 22 or later with npm.
 
@@ -192,7 +227,16 @@ noca-vscode/
 │   ├── profile-card.ts # Authenticated profile view
 │   ├── problem-query.ts # Catalogue query and validation
 │   ├── problem-browser.ts # Catalogue webview controller
-│   └── problem-browser-view.ts # Catalogue UI
+│   ├── problem-browser-view.ts # Catalogue UI
+│   ├── problem-package.ts # Read public ZIP and context
+│   ├── problem-statement.ts # Statement tab lifecycle
+│   ├── problem-workspace.ts # Safe workspace import
+│   ├── local-problem.ts # Read an existing prepared workspace
+│   ├── local-statement.ts # Restore local statement tabs
+│   ├── workspace-flow.ts # Folder/language picker and editor setup
+│   └── statement-view.ts # Statement webview shell
+├── media/            # Renderer scripts and generated offline assets
+├── scripts/          # Renderer build and pin comparison
 ├── tests/            # Offline fixtures and automated tests
 ├── docs/             # Consolidated client API contract
 ├── package.json      # Extension manifest and build scripts

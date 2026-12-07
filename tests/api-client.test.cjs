@@ -72,3 +72,36 @@ test('private HTTP development server retains exact credential binding', async (
   await assert.rejects(other.getProfile(), ArenaError);
   assert.equal(mock.calls.length, 1);
 });
+test('catalogue preserves an empty page and exact pagination in the request', async () => {
+  const client = new ArenaClient(server, async () => credential(), async (url, options) => {
+    const requested = new URL(url);
+    assert.equal(requested.pathname, '/training/api/v1/problems');
+    assert.equal(requested.searchParams.get('search'), 'unmatched');
+    assert.equal(requested.searchParams.get('limit'), '25');
+    assert.equal(requested.searchParams.get('offset'), '50');
+    assert.equal(options.method, 'GET');
+    return Response.json({ total: 0, limit: 25, offset: 50, items: [] });
+  });
+  assert.deepEqual(await client.listProblems({ search: 'unmatched', offset: 50 }),
+    { total: 0, limit: 25, offset: 50, items: [] });
+});
+
+test('competitor package enforces errors and preserves binary response', async () => {
+  const archive = await require('node:fs/promises').readFile(
+    require('node:path').join(__dirname, 'fixtures', 'package-standard.zip'));
+  const client = new ArenaClient(server, async () => credential(), async (url, options) => {
+    assert.equal(url, server + '/api/v1/problems/1234/package');
+    assert.equal(options.headers.Accept, 'application/zip, application/problem+json');
+    assert.equal(options.headers.Authorization, 'Bearer ' + TOKEN);
+    return new Response(archive, { headers: { 'Content-Type': 'application/zip' } });
+  });
+  assert.deepEqual(await client.getProblemPackage(1234), archive);
+  for (const status of [401, 403, 404, 429, 503]) {
+    const mock = mockArena({ errorStatus: status });
+    const denied = new ArenaClient(server, async () => credential(), mock.transport);
+    await assert.rejects(denied.getProblemPackage(1234), error => error instanceof ArenaError && error.status === status);
+    assert.equal(mock.calls.length, 1);
+  }
+  const invalid = new ArenaClient(server, async () => credential(), async () => Response.json({ unexpected: true }));
+  await assert.rejects(invalid.getProblemPackage(1234), ArenaError);
+});

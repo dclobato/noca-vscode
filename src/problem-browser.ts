@@ -3,13 +3,15 @@ import { ArenaClient, ArenaError } from "./api-client";
 import { Credential, normalizeServer } from "./credentials";
 import { parseProblemQuery } from "./problem-query";
 import { renderProblemBrowser } from "./problem-browser-view";
+import { ProblemStatements } from "./problem-statement";
 
 export class ProblemBrowser implements vscode.Disposable {
   private panel: vscode.WebviewPanel | undefined;
   private generation = 0;
 
   constructor(private readonly configuredServer: () => string | undefined,
-              private readonly readCredential: () => Promise<Credential | undefined>) {}
+              private readonly readCredential: () => Promise<Credential | undefined>,
+              private readonly statements: ProblemStatements) {}
 
   async open(): Promise<void> {
     const configured = this.configuredServer();
@@ -54,9 +56,13 @@ export class ProblemBrowser implements vscode.Disposable {
       const valid = await this.sameCredential(credential);
       if (this.panel !== panel || request !== this.generation) { return; }
       if (!valid) { this.dispose(); return; }
-      if (m.type === "openProblem") {
+      if (m.type === "openProblem" || m.type === "openProblemInBrowser") {
         if (typeof m.arena_number === "number" && Number.isSafeInteger(m.arena_number) && m.arena_number > 0) {
-          await vscode.env.openExternal(vscode.Uri.parse(credential.server + "/problems/" + m.arena_number));
+          if (m.type === "openProblem") {
+            await this.statements.open(m.arena_number, credential.server, client, () => this.sameCredential(credential));
+          } else {
+            await vscode.env.openExternal(vscode.Uri.parse(credential.server + "/problems/" + m.arena_number));
+          }
         }
         return;
       }
@@ -81,5 +87,6 @@ export class ProblemBrowser implements vscode.Disposable {
     const panel = this.panel;
     this.panel = undefined;
     panel?.dispose();
+    this.statements.dispose();
   }
 }

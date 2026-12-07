@@ -1,4 +1,5 @@
 import { CreateSubmission, ProblemPage, ProblemQuery, Profile, Submission, SubmissionDetails } from "./api-contract";
+import { Buffer } from "node:buffer";
 import { Credential, normalizeServer } from "./credentials";
 import { isProblemPage, parseProblemQuery, problemQueryString } from "./problem-query";
 
@@ -32,19 +33,20 @@ export class ArenaClient {
   }
 
   private async request<T>(path: string, method: "GET" | "POST", body?: unknown,
-                           idempotencyKey?: string): Promise<T> {
+                           idempotencyKey?: string,
+                           responseFormat?: { accept: string; timeoutMs: number; decode: (response: Response) => Promise<T> }): Promise<T> {
     const credential = await this.credential();
     if (!credential || credential.server !== this.server || (credential.expiresAt !== null && credential.expiresAt <= Date.now())) {
       throw new ArenaError("Configure a valid local Arena token for this server.");
     }
     const headers: Record<string, string> = {
       Authorization: `Bearer ${credential.token}`,
-      Accept: "application/json, application/problem+json"
+      Accept: responseFormat?.accept ?? "application/json, application/problem+json"
     };
     if (body !== undefined) { headers["Content-Type"] = "application/json"; }
     if (idempotencyKey) { headers["Idempotency-Key"] = idempotencyKey; }
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), responseFormat?.timeoutMs ?? 15000);
     try {
       let response: Response;
       try {
@@ -60,6 +62,7 @@ export class ArenaClient {
         throw new ArenaError(messages[response.status] ?? "Arena request failed.",
           response.status, response.headers.get("Retry-After") ?? undefined);
       }
+      if (responseFormat) { return await responseFormat.decode(response); }
       try { return await response.json() as T; }
       catch { throw new ArenaError("Arena returned an invalid JSON response."); }
     } finally { clearTimeout(timeout); }
@@ -77,6 +80,16 @@ export class ArenaClient {
     return result;
   }
 
+  getProblemPackage(arenaNumber: number): Promise<Buffer> {
+    if (!Number.isSafeInteger(arenaNumber) || arenaNumber <= 0) {
+      return Promise.reject(new ArenaError("Invalid problem number."));
+    }
+    return this.request<Buffer>(`/problems/${arenaNumber}/package`, "GET", undefined, undefined, {
+      accept: "application/zip, application/problem+json", timeoutMs: 60000,
+      decode: readZip
+    });
+  }
+
   createSubmission(arenaNumber: number, body: CreateSubmission, idempotencyKey: string): Promise<Submission> {
     if (!Number.isSafeInteger(arenaNumber) || arenaNumber <= 0 || !isUuid(idempotencyKey)) {
       return Promise.reject(new ArenaError("Invalid problem number or idempotency key."));
@@ -92,4 +105,30 @@ export class ArenaClient {
 
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+const MAX_PACKAGE_BYTES = 256 * 1024 * 1024;
+
+async function readZip(response: Response): Promise<Buffer> {
+  if (!/^application\/zip(?:;|$)/i.test(response.headers.get("Content-Type") ?? "") ||
+      Number(response.headers.get("Content-Length")) > MAX_PACKAGE_BYTES || !response.body) {
+    throw new ArenaError("Arena returned an invalid or oversized competitor package.");
+  }
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) { break; }
+      size += value.byteLength;
+      if (size > MAX_PACKAGE_BYTES) { throw new ArenaError("Competitor package exceeds the download limit."); }
+      chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks, size);
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    if (error instanceof ArenaError) { throw error; }
+    throw new ArenaError("Could not finish downloading the competitor package.");
+  } finally { reader.releaseLock(); }
 }

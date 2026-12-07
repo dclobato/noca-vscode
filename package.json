@@ -49,6 +49,10 @@
       {
         "command": "nocaArena.problems",
         "title": "NOCA Arena: Problems"
+      },
+      {
+        "command": "nocaArena.openWorkspaceProblem",
+        "title": "NOCA Arena: Open Workspace Problem"
       }
     ],
     "configuration": {
@@ -68,12 +72,23 @@
     "compile": "tsc",
     "watch": "tsc --watch",
     "vscode:prepublish": "npm run compile",
-    "package": "vsce package --no-dependencies",
-    "test": "npm run compile && node --test tests/*.test.cjs"
+    "package": "vsce package",
+    "test": "npm run compile && node --test tests/*.test.cjs",
+    "prepare:renderer": "node scripts/renderer-assets.cjs",
+    "check:arena-assets": "node scripts/renderer-assets.cjs --check-arena",
+    "precompile": "npm run prepare:renderer",
+    "prewatch": "npm run prepare:renderer"
   },
   "devDependencies": {
+    "@mermaid-js/tiny": "11.14.0",
+    "@types/node": "22.20.7",
     "@types/vscode": "1.95.0",
+    "@types/yauzl": "3.4.0",
+    "@viz-js/viz": "3.31.0",
     "@vscode/vsce": "4.1.1",
+    "dompurify": "3.3.3",
+    "katex": "0.16.45",
+    "marked": "15.0.12",
     "typescript": "5.9.3"
   },
   "activationEvents": [
@@ -81,5 +96,8 @@
   ],
   "extensionKind": [
     "ui"
-  ]
+  ],
+  "dependencies": {
+    "yauzl": "3.4.0"
+  }
 }

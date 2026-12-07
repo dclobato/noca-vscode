@@ -1,0 +1,52 @@
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 24px; font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size); background: var(--vscode-editor-background);
+  color: var(--vscode-foreground); line-height: 1.6; }
+main { max-width: 820px; margin: 0 auto; }
+.problem-header { border-bottom: 1px solid var(--vscode-panel-border); padding-bottom: 18px; margin-bottom: 24px; }
+.eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--vscode-descriptionForeground); margin: 0; }
+h1 { font-size: 28px; line-height: 1.25; margin: 8px 0 12px; }
+h2 { font-size: 21px; margin-top: 28px; } h3 { font-size: 17px; }
+#problem-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--vscode-descriptionForeground); }
+#problem-image { text-align: center; margin: 24px 0; }
+#image, .diagram img { max-width: 100%; height: auto; }
+pre { background: var(--vscode-textCodeBlock-background); padding: 12px 14px; border-radius: 6px; overflow-x: auto; white-space: pre; }
+code { font-family: var(--vscode-editor-font-family, monospace); font-size: .95em; }
+:not(pre) > code { background: var(--vscode-textCodeBlock-background); padding: 2px 4px; border-radius: 3px; }
+blockquote { border-left: 3px solid var(--vscode-textBlockQuote-border); padding-left: 14px; margin-left: 0; }
+table { border-collapse: collapse; max-width: 100%; margin: 12px 0; }
+td, th { border: 1px solid var(--vscode-panel-border); padding: 6px 12px; text-align: left; }
+th { background: var(--vscode-editorWidget-background); }
+td[align="center"], th[align="center"] { text-align: center; }
+td[align="right"], th[align="right"] { text-align: right; }
+.noca-markdown-table-borderless td, .noca-markdown-table-borderless th { border: 0; }
+.noca-markdown-table-align-left { margin-left: 0; margin-right: auto; }
+.noca-markdown-table-align-center { margin-left: auto; margin-right: auto; }
+.noca-markdown-table-align-right { margin-left: auto; margin-right: 0; }
+.noca-markdown-align-left { text-align: left; } .noca-markdown-align-center { text-align: center; }
+.noca-markdown-align-right { text-align: right; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
+.diagram { margin: 16px auto; text-align: center; overflow: auto; }
+.diagram-fallback, .muted { color: var(--vscode-descriptionForeground); font-size: 12px; }
+.examples { margin-top: 30px; border-top: 1px solid var(--vscode-panel-border); }
+.example { border: 1px solid var(--vscode-panel-border); border-radius: 6px; padding: 14px; margin: 12px 0; }
+.example h3 { margin: 0 0 8px; }
+.example-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.example-label { font-weight: 600; font-size: 12px; }
+.example pre { margin: 4px 0; }
+[hidden] { display: none !important; }
+@media (max-width: 500px) { body { padding: 16px; } .example-grid { grid-template-columns: 1fr; } }
+
+.interaction-table { width: 100%; }
+.interaction-table th { width: 100px; font-weight: 500; font-size: 12px; }
+.interaction-line { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--vscode-editor-font-family, monospace); }
+.interaction-validator td, .interaction-validator th { background: var(--vscode-editorWidget-background); }
+.interaction-user th { color: var(--vscode-textLink-foreground); }
+
+.workspace-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+#prepare-workspace { border: 1px solid transparent; padding: 7px 13px; border-radius: 4px;
+  font: inherit; cursor: pointer; background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+#prepare-workspace:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
+#prepare-workspace:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+#prepare-workspace:disabled { opacity: .5; cursor: default; }
+#workspace-status { font-size: 12px; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }

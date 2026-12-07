@@ -15,10 +15,10 @@ instance. Other operations are implemented in NOCA independently.
 | [NOCA #415](https://git.lobato.org:10880/dclobato/noca/issues/415) | GET /api/v1/problem-sets | problem_sets:list | 200, paginated sets |
 | [NOCA #416](https://git.lobato.org:10880/dclobato/noca/issues/416) | GET /api/v1/problem-sets/{problem_set_id}/problems | problem_sets:problems | 200, paginated problems |
 
-The profile, submission, verdict and catalogue operations have typed client methods in
+The profile, submission, verdict, catalogue and package operations have client methods in
 [src/api-contract.ts](../src/api-contract.ts) and [src/api-client.ts](../src/api-client.ts).
-The catalogue uses the actual REST client directly. The remaining operations
-are recorded for subsequent package and destination selection work.
+The catalogue and competitor package use the actual REST client directly. The
+remaining operations are recorded for later destination selection work.
 
 ## Authentication and local retention
 
@@ -80,5 +80,36 @@ Run `npm test` for credential lifecycle tests and the injectable Fetch mock in
 [tests/mock-arena.cjs](../tests/mock-arena.cjs). It exercises success fixtures
 and configurable RFC 9457 errors without network traffic or real credentials.
 It is test-only, not an alternate API mode available to installed extensions.
-Real profile and catalogue integration has been validated; package, submission
-and verdict UI remain planned.
+Real profile and catalogue integration has been validated; the package,
+submission and verdict UI still require end-to-end validation.
+
+
+## Competitor package rendering (#111)
+
+The binary ZIP is received with a bounded download and read without filesystem
+extraction. Its public members include `statement.md`, optional `image.<ext>`,
+input/output pairs under `in/` and `out/` with optional Markdown explanations
+under `explanation/NNNN.txt`, or interactive JSON transcripts under
+`interaction/NNN.interaction` with optional Markdown `NNN.explain`. Preserve
+ordinals, UTF-8 Markdown and protocol line whitespace. An explanation belongs
+to its matching public example, not a separate global statement. For output
+checkers only public example output is displayed; no private references or
+validator code are consumed. The personalized context is read separately.
+Statement and explanation rendering share the same offline libraries;
+see [RENDERER.md](RENDERER.md).
+
+
+## Local workspace preparation
+
+The preview may omit large examples; workspace preparation requests a fresh ZIP
+and streams the original public member bytes to a newly reserved problem
+directory. Existing folders are never reused or overwritten. The authenticated
+`submission_context.json` stays in memory; the local `.noca-arena.json` records
+only the server, public problem number, judge type, limits and selected
+solution filename/language ID. It is a local association, not authorization
+to submit. No destination is automatically chosen.
+
+The local association also retains public title and statement language where
+available. Opening a previously prepared problem restores its local statement
+and examples without additional API requests; this works with or without an
+active token and does not imply any current submission eligibility.

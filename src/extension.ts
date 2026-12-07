@@ -2,6 +2,8 @@ import * as vscode from "vscode";
 import { ArenaClient, ArenaError } from "./api-client";
 import { isProfile, renderProfileCard } from "./profile-card";
 import { ProblemBrowser } from "./problem-browser";
+import { ProblemStatements } from "./problem-statement";
+import { LocalStatements } from "./local-statement";
 import { CREDENTIAL_KEY, CredentialStore, isArenaToken, normalizeServer, DEFAULT_RETENTION, Retention, RETENTION_HOURS } from "./credentials";
 
 function expirationLabel(expiresAt: number | null): string {
@@ -41,7 +43,8 @@ function configuredServer(): string | undefined {
 
 export function activate(context: vscode.ExtensionContext): void {
   const store = new CredentialStore(context.secrets);
-  const problems = new ProblemBrowser(configuredServer, () => store.read());
+  const localStatements = new LocalStatements(context.extensionUri);
+  const problems = new ProblemBrowser(configuredServer, () => store.read(), new ProblemStatements(context.extensionUri));
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right);
   status.command = "nocaArena.tokenStatus";
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -166,11 +169,15 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     status,
     problems,
+    localStatements,
+    vscode.workspace.onDidGrantWorkspaceTrust(() => { void localStatements.restore().catch(() => undefined); }),
     { dispose: () => { disposed = true; clearTimeout(timer); closeProfile(); } },
     vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration("nocaArena.serverUrl")) { problems.dispose(); }
     }),
     context.secrets.onDidChange(event => { if (event.key === CREDENTIAL_KEY) { closeProfile(); problems.dispose(); void run(refresh); } }),
+    vscode.commands.registerCommand("nocaArena.openWorkspaceProblem", () =>
+      localStatements.openCurrent().catch(() => { void vscode.window.showWarningMessage("NOCA Arena: Could not reopen the local problem statement."); })),
     vscode.commands.registerCommand("nocaArena.problems", () => run(() => problems.open())),
     vscode.commands.registerCommand("nocaArena.configureToken", () => run(configure)),
     vscode.commands.registerCommand("nocaArena.validateToken", () => run(validate)),
@@ -183,4 +190,5 @@ export function activate(context: vscode.ExtensionContext): void {
     )
   );
   void run(refresh);
+  void localStatements.restore().catch(() => undefined);
 }

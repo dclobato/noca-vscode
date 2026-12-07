@@ -22,3 +22,6 @@ coverage/
 # Operating system metadata
 .DS_Store
 Thumbs.db
+
+# Generated pinned renderer assets
+media/vendor/
