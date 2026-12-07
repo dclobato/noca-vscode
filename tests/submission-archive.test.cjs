@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { submission, verdict, SUBMISSION_ID, TOKEN } = require('./mock-arena.cjs');
-const { ARCHIVE_DIRECTORY, saveSubmissionArchive, hasSubmissionArchive } = require('../out/submission-archive');
+const { ARCHIVE_DIRECTORY, saveSubmissionArchive, hasSubmissionArchive, loadSubmissionArchive, listSubmissionArchives } = require('../out/submission-archive');
 
 const server = 'https://arena.example/training';
 const otherId = '493edabc-0b20-4c2a-b501-67e2590b39c0';
@@ -100,4 +100,34 @@ test('archive the new held and checker fields and update a prior-format archive'
   assert.equal(actual.held, false);
   assert.deepEqual(actual.checker_feedback, { stdout_excerpt: 'accepted', stderr_excerpt: '', stdout_truncated: true });
   assert.doesNotMatch(await fs.readFile(file, 'utf8'), /staff_only/);
+});
+
+test('offline archive list and load retain distinct snapshots and mask old numeric case data', async t => {
+  const root = await workspace(t);
+  const file = await saveSubmissionArchive(root, server, verdict, allowed);
+  const later = { ...submission, submission_id: otherId, submitted_at: '2026-12-07T00:00:00Z' };
+  await saveSubmissionArchive(root, server, later, allowed);
+  await fs.writeFile(path.join(root, ARCHIVE_DIRECTORY, 'd290f1ee-6c54-4b01-90e6-d701748f0851.json'), '{bad json');
+  const receipt = await loadSubmissionArchive(root, otherId);
+  assert.equal(receipt.result, null);
+  assert.deepEqual(receipt.submission, later);
+  const saved = await loadSubmissionArchive(root, SUBMISSION_ID);
+  assert.deepEqual(saved.result, verdict);
+  assert.equal(saved.legacy, false);
+  assert.deepEqual((await listSubmissionArchives(root)).map(r => [r.submission.submission_id, r.hasResult]),
+    [[otherId, false], [SUBMISSION_ID, true]]);
+  const record = await read(file);
+  const old = { ...verdict, verdict: 'RE', failed_test_case: { ordinal: 1, is_sample: true, verdict: 'RE',
+    wall_time_ms: 19, memory_kb: 20, exit_code: 1, exit_signal: 11, stderr_excerpt: '<old error>',
+    stdout_excerpt: null, output_diff: null, diff_withheld: null } };
+  delete old.held;
+  delete old.checker_feedback;
+  record.details = old;
+  await fs.writeFile(file, JSON.stringify(record));
+  const legacy = await loadSubmissionArchive(root, SUBMISSION_ID);
+  assert.equal(legacy.legacy, true);
+  for (const key of ['wall_time_ms', 'memory_kb', 'exit_code', 'exit_signal', 'exit_signal_description'])
+    assert.equal(legacy.result.failed_test_case[key], null);
+  assert.equal(legacy.result.failed_test_case.stderr_excerpt, '<old error>');
+  assert.deepEqual(await read(file), record, 'offline viewer never rewrites the archived file');
 });

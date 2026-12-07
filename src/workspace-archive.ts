@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { realpath } from "node:fs/promises";
 import { dirname, isAbsolute, relative, sep } from "node:path";
-import { hasSubmissionArchive } from "./submission-archive";
+import { hasSubmissionArchive, listSubmissionArchives, loadSubmissionArchive, SavedSubmission, SavedSubmissionSummary } from "./submission-archive";
 
 const within = (root: string, path: string) => {
   const rel = relative(root, path);
@@ -41,4 +41,16 @@ export async function findArchivedWorkspace(server: string, id: string): Promise
   }));
   const found = matches.filter((root): root is string => root !== undefined);
   return found.length === 1 ? found[0] : undefined;
+}
+
+export async function savedWorkspaceSubmissions(): Promise<SavedSubmissionSummary[]> {
+  const roots = await workspaceRoots();
+  const lists = await Promise.all(roots.map(root => listSubmissionArchives(root).catch(() => [])));
+  return lists.flat().sort((a, b) => Date.parse(b.submission.submitted_at) - Date.parse(a.submission.submitted_at));
+}
+
+export async function openWorkspaceArchive(workspace: string, id: string): Promise<SavedSubmission | undefined> {
+  if (!await isOpenArchiveWorkspace(workspace)) { return undefined; }
+  const result = await loadSubmissionArchive(workspace, id);
+  return await isOpenArchiveWorkspace(workspace) ? result : undefined;
 }

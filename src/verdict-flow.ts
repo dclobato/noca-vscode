@@ -5,17 +5,35 @@ import { Submission, SubmissionDetails } from "./api-contract";
 import { isUuid, resultLabel } from "./verdict-model";
 import { pollVerdict } from "./verdict-poll";
 import { renderVerdict } from "./verdict-view";
-import { saveSubmissionArchive } from "./submission-archive";
-import { findArchivedWorkspace, isOpenArchiveWorkspace } from "./workspace-archive";
+import { saveSubmissionArchive, SavedSubmissionSummary } from "./submission-archive";
+import { findArchivedWorkspace, isOpenArchiveWorkspace, openWorkspaceArchive, savedWorkspaceSubmissions } from "./workspace-archive";
 
 const COPY = "Copy submission ID";
 const OPEN = "Open in Arena";
 const DETAILS = "Show details";
 const SAVED = "Open saved result";
 
+function localTimestamp(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+type SubmissionItem = vscode.QuickPickItem & { record: SavedSubmissionSummary };
+function submissionItem(record: SavedSubmissionSummary): SubmissionItem {
+  const submission = record.submission;
+  return {
+    label: `${localTimestamp(submission.submitted_at)} — ${submission.submission_id}`,
+    description: `#${submission.arena_number} · ${record.held ? "HELD" : submission.verdict ?? submission.status} · ${submission.language_id}`,
+    detail: `${record.workspace} · ${record.server}`,
+    record
+  };
+}
+
 export class Verdicts implements vscode.Disposable {
   private readonly active = new Map<string, AbortController>();
   private readonly panels = new Map<string, vscode.WebviewPanel>();
+  private readonly savedPanels = new Map<string, vscode.WebviewPanel>();
   private readonly latestRun = new Map<string, AbortController>();
   private readonly lastJudgment = new Map<string, string>();
   private generation = 0;
@@ -48,6 +66,49 @@ export class Verdicts implements vscode.Disposable {
       return;
     }
     await this.track(id, credential, true, await findArchivedWorkspace(credential.server, id));
+  }
+
+  async openSaved(): Promise<void> {
+    if (this.disposed) { return; }
+    const records = await savedWorkspaceSubmissions();
+    if (this.disposed) { return; }
+    if (!records.length) {
+      void vscode.window.showInformationMessage("NOCA Arena: No saved submissions in the trusted local workspace.");
+      return;
+    }
+    const selection = await vscode.window.showQuickPick(records.map(submissionItem), {
+      title: "NOCA Arena: Saved Submissions", placeHolder: "Select a saved submission (newest first, local time)",
+      matchOnDescription: true, matchOnDetail: true });
+    if (selection && !this.disposed) {
+      await this.showSaved(selection.record.workspace, selection.record.submission.submission_id);
+    }
+  }
+
+  private async showSaved(workspace: string, id: string): Promise<void> {
+    try {
+      const archive = await openWorkspaceArchive(workspace, id);
+      if (this.disposed) { return; }
+      if (!archive) {
+        void vscode.window.showWarningMessage("NOCA Arena: The saved submission is no longer available in this workspace.");
+        return;
+      }
+      const result = archive.result ?? archive.submission;
+      const title = `Saved #${result.arena_number}: ${archive.result?.held ? "HELD" : result.verdict ?? result.status}`;
+      const key = JSON.stringify([workspace, id]);
+      let panel = this.savedPanels.get(key);
+      if (!panel) {
+        panel = vscode.window.createWebviewPanel("nocaArena.savedVerdict", title,
+          vscode.ViewColumn.Active, { enableScripts: false, localResourceRoots: [] });
+        const created = panel;
+        this.savedPanels.set(key, panel);
+        panel.onDidDispose(() => { if (this.savedPanels.get(key) === created) { this.savedPanels.delete(key); } });
+      }
+      panel.title = title;
+      panel.webview.html = renderVerdict(result, false, archive);
+      panel.reveal();
+    } catch {
+      if (!this.disposed) { void vscode.window.showWarningMessage("NOCA Arena: Could not read the saved submission result."); }
+    }
   }
 
   async open(): Promise<void> {
@@ -158,12 +219,13 @@ export class Verdicts implements vscode.Disposable {
     const actions = detail ? [DETAILS, COPY, OPEN] : [COPY, OPEN];
     if (archivePath && !archiveWarning) { message += " Submission record saved in the workspace."; actions.push(SAVED); }
     void vscode.window.showInformationMessage(message, ...actions).then(async choice => {
+      if (choice === SAVED && archivePath && workspaceDirectory) {
+        await this.showSaved(workspaceDirectory, id);
+        return;
+      }
       if (!await valid()) { return; }
       if (choice === COPY) { await vscode.env.clipboard.writeText(id); }
       if (choice === OPEN) { await this.openPage(credential.server, id); }
-      if (choice === SAVED && archivePath && await canWrite()) {
-        await vscode.window.showTextDocument(vscode.Uri.file(archivePath), { preview: false });
-      }
       if (choice === DETAILS && detail && this.latestRun.get(id) === controller) { this.show(detail, rejudged); }
     }).then(undefined, () => undefined);
   }
@@ -177,5 +239,10 @@ export class Verdicts implements vscode.Disposable {
     for (const panel of [...this.panels.values()]) { panel.dispose(); }
     this.panels.clear();
   }
-  dispose(): void { this.disposed = true; this.reset(); }
+  dispose(): void {
+    this.disposed = true;
+    this.reset();
+    for (const panel of [...this.savedPanels.values()]) { panel.dispose(); }
+    this.savedPanels.clear();
+  }
 }

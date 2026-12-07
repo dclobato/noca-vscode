@@ -15,7 +15,8 @@ const MENU: MenuItem[] = [
     label: "Workspace", children: [
       { label: "Open Workspace Problem", icon: "book", command: "nocaArena.openWorkspaceProblem" },
       { label: "Submit Solution", icon: "cloud-upload", command: "nocaArena.submitSolution" },
-      { label: "Retry Pending Submission", icon: "refresh", command: "nocaArena.retrySubmission" }
+      { label: "Retry Pending Submission", icon: "refresh", command: "nocaArena.retrySubmission" },
+      { label: "Saved Submissions", icon: "history", command: "nocaArena.savedSubmissions" }
     ]
   },
   {

@@ -12,6 +12,7 @@ test('lookup uses cancellable background progress and credential reset clears re
   let current = credential;
   let cancellationRequested = false;
   let cancel, panel, opened, disposed = 0;
+  let savedItems;
   const notices = [], reports = [], calls = [];
   const fake = {
     ProgressLocation: { Notification: 15 }, ViewColumn: { Active: 1 },
@@ -26,14 +27,21 @@ test('lookup uses cancellable background progress and credential reset clears re
           onCancellationRequested(fn) { cancel = fn; return { dispose() { cancel = undefined; } }; }
         });
       },
-      createWebviewPanel: (_type, title, column, opts) => {
-        assert.equal(column.preserveFocus, true);
+      createWebviewPanel: (type, title, column, opts) => {
+        if (type === 'nocaArena.savedVerdict') assert.equal(column, 1);
+        else assert.equal(column.preserveFocus, true);
         assert.equal(opts.enableScripts, false);
         assert.deepEqual(opts.localResourceRoots, []);
         let onDispose;
         panel = { title, webview: {}, reveal() {}, onDidDispose(fn) { onDispose = fn; },
           dispose() { disposed++; onDispose(); } };
         return panel;
+      },
+      showQuickPick: async (records, options) => {
+        assert.equal(options.title, 'NOCA Arena: Saved Submissions');
+        assert.ok(records.length > 0);
+        savedItems = records;
+        return records[0];
       },
       showInformationMessage: async (message, ...actions) => {
         notices.push({ message, actions });
@@ -132,5 +140,32 @@ test('lookup uses cancellable background progress and credential reset clears re
     response = async () => Response.json(verdict);
     await flow.lookup();
     assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')).details, held);
+
+    // Reopen the saved result with no credential and without issuing a GET.
+    fake.workspace.isTrusted = true;
+    current = undefined;
+    flow.reset();
+    const countBeforeOffline = calls.length;
+    const fileBeforeOffline = await fs.readFile(file, 'utf8');
+    await flow.openSaved();
+    assert.equal(panel.title, 'Saved #1234: HELD');
+    assert.match(savedItems[0].label, new RegExp('^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2} — ' + SUBMISSION_ID + '$'));
+    assert.equal(savedItems[0].description, '#1234 · HELD · gcc-c17');
+    assert.match(panel.webview.html, /Saved result/);
+    assert.match(panel.webview.html, /Local snapshot, not a live query/);
+    assert.match(panel.webview.html, /Recorded status: JUDGING/);
+    assert.equal(calls.length, countBeforeOffline);
+    const savedPanel = panel;
+    flow.reset();
+    await flow.openSaved();
+    assert.equal(panel, savedPanel, 'reuse saved panel independently of credential lifecycle');
+    panel.dispose();
+    await flow.openSaved();
+    assert.notEqual(panel, savedPanel, 'reopen closed result tab from disk');
+    assert.equal(calls.length, countBeforeOffline);
+    assert.equal(await fs.readFile(file, 'utf8'), fileBeforeOffline);
+    fake.workspace.isTrusted = false;
+    await flow.openSaved();
+    assert.match(notices.at(-1).message, /No saved submissions/);
   } finally { flow.dispose(); global.fetch = original; }
 });

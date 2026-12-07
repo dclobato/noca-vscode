@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, mkdir, open, realpath, rename, link, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, realpath, rename, link, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { Submission, SubmissionDetails } from "./api-contract";
 import { normalizeServer } from "./credentials";
-import { isArchivedSubmissionDetails, isSubmissionDetails, isUuid } from "./verdict-model";
+import { isArchivedSubmissionDetails, isSubmission, isSubmissionDetails, isUuid } from "./verdict-model";
 
 export const ARCHIVE_DIRECTORY = ".noca-arena/submissions";
 
@@ -82,7 +82,7 @@ type Archive = { version: 1; server: string; saved_at: string; submission: Submi
 
 type StoredArchive = Omit<Archive, "details"> & { details: unknown };
 
-async function readArchive(path: string, server: string, id: string): Promise<StoredArchive | undefined> {
+async function readArchive(path: string, server: string | undefined, id: string): Promise<StoredArchive | undefined> {
   let stat;
   try { stat = await lstat(path); } catch (error) { if (missing(error)) { return undefined; } throw error; }
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 4 * 1024 * 1024) {
@@ -104,12 +104,74 @@ async function readArchive(path: string, server: string, id: string): Promise<St
     json = buffer.subarray(0, used).toString("utf8");
   } finally { await handle.close(); }
   const record = JSON.parse(json) as StoredArchive;
-  if (!record || record.version !== 1 || typeof record.server !== "string" || record.server !== server ||
-      !record.submission || !isUuid(record.submission.submission_id) || record.submission.submission_id.toLowerCase() !== id.toLowerCase() ||
+  if (!record || record.version !== 1 || typeof record.server !== "string" || normalizeServer(record.server) !== record.server ||
+      (server !== undefined && record.server !== server) || !isSubmission(record.submission, id) ||
+      typeof record.saved_at !== "string" || !Number.isFinite(Date.parse(record.saved_at)) ||
       (record.details !== null && !isArchivedSubmissionDetails(record.details, id))) {
     throw new Error("Existing submission archive does not match.");
   }
+  if (record.details !== null) {
+    const d = record.details as Submission;
+    if (d.arena_number !== record.submission.arena_number || d.language_id !== record.submission.language_id ||
+        d.problem_set_id !== record.submission.problem_set_id || Date.parse(d.submitted_at) !== Date.parse(record.submission.submitted_at)) {
+      throw new Error("Existing submission archive does not match.");
+    }
+  }
   return record;
+}
+
+export interface SavedSubmission {
+  workspace: string;
+  server: string;
+  savedAt: string;
+  submission: Submission;
+  result: SubmissionDetails | null;
+  legacy: boolean;
+}
+
+/** Read-only offline projection. Old archives were saved before the case
+ * metric visibility check and lack hold/checker fields; omit all old
+ * per-case numeric diagnostics and explicitly identify the legacy snapshot. */
+export async function loadSubmissionArchive(workspace: string, id: string): Promise<SavedSubmission | undefined> {
+  if (!isUuid(id)) { return undefined; }
+  const folder = await archiveFolder(workspace, false);
+  if (!folder) { return undefined; }
+  const record = await readArchive(join(folder, id.toLowerCase() + ".json"), undefined, id);
+  if (!record) { return undefined; }
+  let result: SubmissionDetails | null = null;
+  const legacy = record.details !== null && !isSubmissionDetails(record.details, id);
+  if (record.details !== null) {
+    // readArchive validated either the current or the original archive schema.
+    const raw = record.details as SubmissionDetails;
+    const c = raw.failed_test_case;
+    result = details(legacy ? { ...raw, held: false, checker_feedback: null,
+      failed_test_case: c === null ? null : { ...c, wall_time_ms: null, memory_kb: null,
+        exit_code: null, exit_signal: null, exit_signal_description: null } } : raw);
+  }
+  return { workspace, server: record.server, savedAt: record.saved_at,
+    submission: base(record.submission), result, legacy };
+}
+
+export type SavedSubmissionSummary = Omit<SavedSubmission, "result"> & { held: boolean; hasResult: boolean };
+
+export async function listSubmissionArchives(workspace: string): Promise<SavedSubmissionSummary[]> {
+  const folder = await archiveFolder(workspace, false);
+  if (!folder) { return []; }
+  const summaries: SavedSubmissionSummary[] = [];
+  for (const entry of await readdir(folder, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".json")) { continue; }
+    const id = entry.name.slice(0, -5);
+    if (!isUuid(id) || id !== id.toLowerCase()) { continue; }
+    try {
+      const archive = await loadSubmissionArchive(workspace, id);
+      if (archive) {
+        const { result, ...rest } = archive;
+        summaries.push({ ...rest, submission: result ? base(result) : rest.submission, held: result?.held === true,
+          hasResult: result !== null });
+      }
+    } catch { /* An unreadable or modified file must not hide other attempts. */ }
+  }
+  return summaries.sort((a, b) => Date.parse(b.submission.submitted_at) - Date.parse(a.submission.submitted_at));
 }
 
 export async function hasSubmissionArchive(workspace: string, server: string, id: string): Promise<boolean> {

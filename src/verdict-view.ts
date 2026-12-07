@@ -1,4 +1,4 @@
-import { CheckerFeedback, FailedTestCase, OutputDiff, SubmissionDetails, Verdict } from "./api-contract";
+import { CheckerFeedback, FailedTestCase, OutputDiff, Submission, SubmissionDetails, Verdict } from "./api-contract";
 import { statusLabels, verdictLabels } from "./verdict-model";
 
 function escape(value: string): string {
@@ -80,11 +80,19 @@ function renderChecker(checker: CheckerFeedback, c: FailedTestCase | null): stri
 const metric = (label: string, n: number | null, unit: string) =>
   `<div class="metric"><span>${label}</span><strong>${value(n, unit)}</strong></div>`;
 
-export function renderVerdict(result: SubmissionDetails, rejudged = false): string {
-  const c = result.failed_test_case;
-  const checker = result.checker_feedback;
-  const tone = result.held ? "warning" : result.verdict ? verdictTones[result.verdict] : "pending";
-  const verdict = result.held ? "Judgment held" : result.verdict ? verdictLabels[result.verdict] :
+export interface SavedSnapshot {
+  savedAt: string;
+  server: string;
+  legacy: boolean;
+}
+
+export function renderVerdict(result: Submission | SubmissionDetails, rejudged = false, saved?: SavedSnapshot): string {
+  const d = "judgment_id" in result ? result : undefined;
+  const c = d?.failed_test_case ?? null;
+  const checker = d?.checker_feedback ?? null;
+  const held = d?.held === true;
+  const tone = held ? "warning" : result.verdict ? verdictTones[result.verdict] : "pending";
+  const verdict = held ? "Judgment held" : result.verdict ? verdictLabels[result.verdict] :
     result.status === "FAILED" ? "Judgment failed" :
     result.status === "DONE" ? "Judgment completed" :
     result.status === "SUPERSEDED" ? "Judgment superseded" : "Pending judgment";
@@ -143,6 +151,8 @@ main { max-width: 1100px; margin: 0 auto; display: grid; gap: 16px; }
 .case-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(105px,1fr)); gap: 10px; margin: 10px 0; }
 .case-metrics .detail { border-bottom: none; }
 .signal { color: var(--danger-text); font-weight: 600; margin: 0 0 12px; }
+.snapshot { border: 1px solid var(--border); border-radius: 5px; padding: 10px 12px; color: var(--muted); overflow-wrap: anywhere; }
+.snapshot strong { color: var(--foreground); }
 .note { padding: 10px 12px; margin: 12px 0 0; border-radius: 5px; border: 1px solid var(--border); background: color-mix(in srgb, var(--arena-warning) 10%, var(--card)); }
 .muted { color: var(--muted); }
 .feedback-block { margin: 10px 0 0; }
@@ -180,27 +190,32 @@ body.vscode-high-contrast .verdict-summary, body.vscode-high-contrast-light .ver
 <p class="heading-meta"><span>${escape(result.language_id)}</span><span class="separator" aria-hidden="true">·</span>
 <span>Submitted ${value(dateLabel(result.submitted_at))}</span><span class="separator" aria-hidden="true">·</span>
 <span>${result.problem_set_id === null ? "Free practice" : "Problem set " + escape(result.problem_set_id)}</span></p></header>
+${saved ? `<aside class="snapshot" aria-label="Saved submission"><strong>Saved result</strong> · ${value(dateLabel(saved.savedAt))}<br>
+${escape(saved.server)} · Local snapshot, not a live query.
+${saved.legacy ? "<br>Older archive: hold status and checker feedback were not recorded; individual case metrics are omitted." : ""}</aside>` : ""}
 <section class="card result-card" aria-label="Result"><h2 class="card-title">${icon("analytics")} Result</h2>
-<div class="verdict-summary ${tone}"><div class="verdict-code">${result.verdict && !result.held ? badge(result.verdict) : icon("schedule")}</div>
+<div class="verdict-summary ${tone}"><div class="verdict-code">${result.verdict && !held ? badge(result.verdict) : icon("schedule")}</div>
 <div><h3 class="verdict-label">${escape(verdict)}</h3>
-${!result.verdict || result.held ? `<p class="verdict-status">Current status: ${result.status}</p>` : ""}</div></div>
+${!result.verdict || held ? `<p class="verdict-status">${saved ? "Recorded status" : "Current status"}: ${result.status}</p>` : ""}</div></div>
 <div class="metrics" role="group" aria-label="Judgment resources">
-${metric("Wall time", result.max_wall_time_ms, " ms")}${metric("Peak memory", result.max_memory_kb, " KB")}</div>
-${result.held ? '<p class="note">The judgment is waiting for administrator repair. Automatic polling stopped; look up this submission again after repair.</p>' :
+${metric("Wall time", d?.max_wall_time_ms ?? null, " ms")}${metric("Peak memory", d?.max_memory_kb ?? null, " KB")}</div>
+${!d ? '<p class="note">Only the submission receipt is saved. No judgment details have been recorded; use Look Up Submission to check the current state in Arena.</p>' : ""}
+${held ? (saved ? '<p class="note">When saved, the judgment was waiting for administrator repair. Look up this submission to see its current state.</p>' :
+  '<p class="note">The judgment is waiting for administrator repair. Automatic polling stopped; look up this submission again after repair.</p>') :
   result.status === "FAILED" ? '<p class="note">The judge encountered an operational failure. This is not a contestant verdict.</p>' : ""}
 ${rejudged ? '<p class="note">The active judgment was replaced during tracking.</p>' : ""}
 ${c ? renderCase(c, checker !== null) : ""}
 ${checker ? renderChecker(checker, c) : ""}
 ${result.verdict && result.verdict !== "AC" && result.verdict !== "CE" && !c && !checker
   ? '<p class="muted">No stopping-case feedback is available here. Additional authorized details, including interactive transcripts, may be available on Arena.</p>' : ""}
-${result.compile_log !== null ? `<section class="subsection">${excerpt("Compile log", result.compile_log, "danger-text")}</section>` : ""}
+${d && d.compile_log !== null ? `<section class="subsection">${excerpt("Compile log", d.compile_log, "danger-text")}</section>` : ""}
 </section>
 <section class="card details-card"><h2 class="card-title">${icon("info")} Submission details</h2><dl class="detail-grid">
-${row("Submission ID", result.submission_id)}${row("Judgment ID", result.judgment_id)}
+${row("Submission ID", result.submission_id)}${row("Judgment ID", d?.judgment_id ?? null)}
 ${row("Judgment status", result.status + " — " + statusLabels[result.status])}
 ${row("Language", result.language_id)}${row("Destination", result.problem_set_id === null ? "Free practice" : "Problem set " + result.problem_set_id)}
-${row("Submitted (UTC)", dateLabel(result.submitted_at))}${row("Started (UTC)", dateLabel(result.started_at))}
-${row("Finished (UTC)", dateLabel(result.finished_at))}
-${row("Source filename", result.source_filename)}${row("Source size", result.source_size_bytes, " bytes")}
+${row("Submitted (UTC)", dateLabel(result.submitted_at))}${row("Started (UTC)", dateLabel(d?.started_at ?? null))}
+${row("Finished (UTC)", dateLabel(d?.finished_at ?? null))}
+${row("Source filename", d?.source_filename ?? null)}${row("Source size", d?.source_size_bytes ?? null, " bytes")}
 </dl></section></main></body></html>`;
 }

@@ -1,4 +1,4 @@
-import { CheckerFeedback, OutputDiff, SubmissionDetails, JudgmentStatus, Verdict } from "./api-contract";
+import { CheckerFeedback, OutputDiff, Submission, SubmissionDetails, JudgmentStatus, Verdict } from "./api-contract";
 
 const statuses: readonly JudgmentStatus[] = ["QUEUED", "DISPATCHED", "JUDGING", "DONE", "FAILED", "SUPERSEDED"];
 const verdicts: readonly Verdict[] = ["AC", "PE", "WA", "TLE", "MLE", "OLE", "RE", "CE"];
@@ -41,11 +41,15 @@ function isCheckerFeedback(v: unknown): v is CheckerFeedback {
   return object(v) && string(v.stdout_excerpt) && string(v.stderr_excerpt) && bool(v.stdout_truncated);
 }
 
-function checkSubmissionDetails(v: unknown, id: string, legacyArchive: boolean): boolean {
+export function isSubmission(v: unknown, id: string): v is Submission {
   return object(v) && isUuid(v.submission_id) && v.submission_id.toLowerCase() === id.toLowerCase() &&
     positive(v.arena_number) && string(v.language_id) && nullable(v.problem_set_id, isUuid) && date(v.submitted_at) &&
     statuses.includes(v.status as JudgmentStatus) && nullable(v.verdict, verdict) &&
-    (v.status === "DONE" || v.verdict === null) && nullable(v.judgment_id, isUuid) &&
+    (v.status === "DONE" || v.verdict === null);
+}
+
+function checkSubmissionDetails(v: unknown, id: string, legacyArchive: boolean): boolean {
+  return object(v) && isSubmission(v, id) && nullable(v.judgment_id, isUuid) &&
     (legacyArchive ? !("held" in v) && !("checker_feedback" in v) : bool(v.held)) &&
     (v.judgment_id !== null || (v.status === "QUEUED" && v.held !== true)) &&
     nullable(v.started_at, date) && nullable(v.finished_at, date) && nullable(v.max_wall_time_ms, natural) &&

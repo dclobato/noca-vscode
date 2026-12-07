@@ -198,6 +198,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("nocaArena.submitSolution", () => localStatements.submitCurrent()),
     vscode.commands.registerCommand("nocaArena.retrySubmission", () => submissions.retry()),
     vscode.commands.registerCommand("nocaArena.lookupSubmission", () => run(() => verdicts.lookup())),
+    vscode.commands.registerCommand("nocaArena.savedSubmissions", () => verdicts.openSaved()),
     vscode.commands.registerCommand("nocaArena.openSubmission", () => run(() => verdicts.open())),
     vscode.commands.registerCommand("nocaArena.problems", () => run(() => problems.open())),
     vscode.commands.registerCommand("nocaArena.configureToken", () => run(configure)),

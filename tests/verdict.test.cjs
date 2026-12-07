@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { verdict, SUBMISSION_ID, TOKEN, mockArena } = require('./mock-arena.cjs');
+const { verdict, submission, SUBMISSION_ID, TOKEN, mockArena } = require('./mock-arena.cjs');
 const { ArenaClient, ArenaError } = require('../out/api-client');
 const { isSubmissionDetails, isArchivedSubmissionDetails, resultLabel } = require('../out/verdict-model');
 const { pollVerdict, retryAfterMs } = require('../out/verdict-poll');
@@ -220,4 +220,18 @@ test('old local archives can be recognized without accepting old live wire data'
   assert.equal(isArchivedSubmissionDetails(old, SUBMISSION_ID), true);
   assert.equal(isSubmissionDetails(old, SUBMISSION_ID), false);
   assert.equal(isArchivedSubmissionDetails(old, newId), false);
+});
+
+test('offline rendering clearly distinguishes a completed snapshot and a receipt-only archive', () => {
+  const saved = { server: 'https://arena.example', savedAt: '2026-12-06T13:00:00Z', legacy: false };
+  const html = renderVerdict(verdict, false, saved);
+  assert.match(html, /Saved result/);
+  assert.match(html, /Local snapshot, not a live query/);
+  assert.match(html, /2026-12-06 13:00:00 UTC/);
+  assert.match(html, /verdict-badge accepted">AC/);
+  const queued = renderVerdict(submission, false, saved);
+  assert.match(queued, /Only the submission receipt is saved/);
+  assert.match(queued, /Recorded status: QUEUED/);
+  assert.doesNotMatch(queued, /verdict-badge accepted">AC/);
+  assert.match(renderVerdict(verdict, false, { ...saved, legacy: true }), /Older archive/);
 });

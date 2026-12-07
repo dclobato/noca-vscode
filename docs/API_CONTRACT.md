@@ -92,7 +92,12 @@ wire fields are written, preserving the authorized bounded feedback and
 never retaining credentials or source code. Pre-review archives remain
 recognizable so a fresh lookup can replace their details with the revised
 projection; old live API responses are not accepted. Archives are excluded
-from Git by default and deliberately persist after token removal.
+from Git by default and deliberately persist after token removal. The
+Saved Submissions command opens a validated read-only snapshot from the
+trusted local workspace, without network access or credentials; it does not
+rewrite the archive. Legacy snapshots omit unverified per-case numeric
+diagnostics and identify the unavailable hold/checker fields. Receipt-only
+records show no fabricated judgment data. Live lookups remain separate.
 
 ## Errors and mocks
 

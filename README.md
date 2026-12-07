@@ -171,7 +171,7 @@ Use **NOCA Arena: Look Up Submission** to query a UUID again, including
 after timeout, disconnection or rejudgment. **NOCA Arena: Open Submission
 in Browser** opens the web detail page by UUID (browser login may be
 required). Both commands are also in the Arena sidebar. Removing or
-replacing the token closes locally displayed verdict information.
+replacing the token closes live verdict panels.
 
 ### Saved submission results
 
@@ -184,7 +184,19 @@ updates that same record, and each different submission has its own file.
 Archived records from the earlier verdict contract are upgraded when
 looked up again against the updated API.
 An explicit lookup of a previously archived UUID also updates its record
-in the open workspace. The result notification offers **Open saved result**.
+in the open workspace. The result notification offers **Open saved result**,
+which opens the same formatted result tab rather than the raw JSON.
+
+After closing the tab (or restarting VS Code), use **NOCA Arena: Saved
+Submissions** from the Workspace section of the Arena sidebar or the Command
+Palette. The list is sorted from newest to oldest, showing the local submission
+date/time before the UUID, followed by problem, verdict and language.
+The formatted read-only view opens directly from disk, with the saved time
+and server clearly marked. No token or network connection is needed.
+A receipt-only archive displays the queued submission information without
+inventing judgment details. Older archives omit individual case measurements
+whose visibility could not be verified under the old contract. Use **Look
+Up Submission** to retrieve a fresh judgment from Arena.
 
 The archive retains server-provided diagnostics and comparison excerpts
 so they can be reviewed later. It never includes the token, source code or
