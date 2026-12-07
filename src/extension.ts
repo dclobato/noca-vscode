@@ -10,6 +10,7 @@ import { Verdicts } from "./verdict-flow";
 import { ArenaMenu } from "./arena-menu";
 import { Rankings } from "./ranking-flow";
 import { SubmissionSources } from "./submission-source";
+import { Badges } from "./badge-flow";
 import { CREDENTIAL_KEY, CredentialStore, isArenaToken, normalizeServer, DEFAULT_RETENTION, Retention, RETENTION_HOURS } from "./credentials";
 
 function expirationLabel(expiresAt: number | null): string {
@@ -59,6 +60,11 @@ export function activate(context: vscode.ExtensionContext): void {
     (document, problem) => submissions.submit(document, problem));
   const problems = new ProblemBrowser(configuredServer, () => store.read(), new ProblemStatements(context.extensionUri));
   const rankings = new Rankings(configuredServer, () => store.read());
+  const badges = new Badges(configuredServer, () => store.read(), {
+    openProblem: (number, credential) => problems.openProblem(number, credential),
+    openVerdict: (id, credential) => verdicts.lookupReference(id, credential),
+    retrieveSource: (id, credential) => sources.retrieve(id, credential)
+  });
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right);
   status.command = "nocaArena.tokenStatus";
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -76,7 +82,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const credential = await store.read();
     if (disposed || generation !== refreshGeneration) { return; }
     clearTimeout(timer);
-    if (!credential) { closeProfile(); problems.dispose(); rankings.dispose(); verdicts.reset(); sources.reset(); await submissions.reset(); }
+    if (!credential) { closeProfile(); problems.dispose(); rankings.dispose(); badges.dispose(); verdicts.reset(); sources.reset(); await submissions.reset(); }
     status.text = credential ? "$(lock) NOCA Arena" : "$(unlock) NOCA Arena";
     status.tooltip = credential
       ? `Local token retention: ${expirationLabel(credential.expiresAt)}. Click to manage.`
@@ -121,6 +127,7 @@ export function activate(context: vscode.ExtensionContext): void {
     closeProfile();
     problems.dispose();
     rankings.dispose();
+    badges.dispose();
     await refresh();
     void vscode.window.showInformationMessage(
       `Arena token saved locally. Retention: ${expirationLabel(credential.expiresAt)}. Remove it before leaving a shared computer.`);
@@ -172,6 +179,7 @@ export function activate(context: vscode.ExtensionContext): void {
     closeProfile();
     problems.dispose();
     rankings.dispose();
+    badges.dispose();
     await refresh();
     void vscode.window.showInformationMessage("Arena token removed from this computer. The server token has not been revoked.");
   }
@@ -192,6 +200,7 @@ export function activate(context: vscode.ExtensionContext): void {
     status,
     problems,
     rankings,
+    badges,
     localStatements,
     submissions,
     verdicts,
@@ -200,9 +209,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidGrantWorkspaceTrust(() => { void localStatements.restore().catch(() => undefined); }),
     { dispose: () => { disposed = true; clearTimeout(timer); closeProfile(); } },
     vscode.workspace.onDidChangeConfiguration(event => {
-      if (event.affectsConfiguration("nocaArena.serverUrl")) { problems.dispose(); rankings.dispose(); verdicts.reset(); sources.reset(); void run(() => submissions.reset()); }
+      if (event.affectsConfiguration("nocaArena.serverUrl")) { problems.dispose(); rankings.dispose(); badges.dispose(); verdicts.reset(); sources.reset(); void run(() => submissions.reset()); }
     }),
-    context.secrets.onDidChange(event => { if (event.key === CREDENTIAL_KEY) { closeProfile(); problems.dispose(); rankings.dispose(); verdicts.reset(); sources.reset(); void run(() => submissions.reset()); void run(refresh); } }),
+    context.secrets.onDidChange(event => { if (event.key === CREDENTIAL_KEY) { closeProfile(); problems.dispose(); rankings.dispose(); badges.dispose(); verdicts.reset(); sources.reset(); void run(() => submissions.reset()); void run(refresh); } }),
     vscode.commands.registerCommand("nocaArena.openWorkspaceProblem", () =>
       localStatements.openCurrent().catch(() => { void vscode.window.showWarningMessage("NOCA Arena: Could not reopen the local problem statement."); })),
     vscode.commands.registerCommand("nocaArena.submitSolution", () => localStatements.submitCurrent()),
@@ -214,13 +223,14 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("nocaArena.openSubmission", () => run(() => verdicts.open())),
     vscode.commands.registerCommand("nocaArena.problems", () => run(() => problems.open())),
     vscode.commands.registerCommand("nocaArena.ranking", () => run(() => rankings.open())),
+    vscode.commands.registerCommand("nocaArena.badges", () => run(() => badges.open())),
     vscode.commands.registerCommand("nocaArena.configureToken", () => run(configure)),
     vscode.commands.registerCommand("nocaArena.validateToken", () => run(validate)),
     vscode.commands.registerCommand("nocaArena.removeToken", () => run(remove)),
     vscode.commands.registerCommand("nocaArena.tokenStatus", () => run(tokenStatus)),
     vscode.commands.registerCommand("nocaArena.about", () =>
       vscode.window.showInformationMessage(
-        "NOCA Arena: Token management, problems, solution submission, verdict tracking, source retrieval and personal ranking are available when supported by the configured Arena."
+        "NOCA Arena: Token management, problems, solution submission, verdict tracking, source retrieval, personal ranking and badges are available when supported by the configured Arena."
       )
     )
   );

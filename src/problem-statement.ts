@@ -67,7 +67,8 @@ export class ProblemStatements implements vscode.Disposable {
       if (this.panels.get(arenaNumber) !== panel) { return; }
       const message = error instanceof ArenaError ? error.message : "Could not open the competitor package.";
       panel.webview.html = inertPage(`Problem #${arenaNumber}`,
-        message + " Close this tab and retry, or use the catalogue's browser link.");
+        message + (error instanceof ArenaError && error.status === 403 ? " Problem packages require problems:package." : "") +
+        " Close this tab and retry, or use the catalogue's browser link.");
     }
   }
 

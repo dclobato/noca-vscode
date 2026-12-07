@@ -9,6 +9,7 @@ instance. Other operations are implemented in NOCA independently.
 | --- | --- | --- | --- |
 | [NOCA #414](https://git.lobato.org:10880/dclobato/noca/issues/414) | GET /api/v1/users/me | profile:read | 200, profile |
 | [NOCA #114](https://git.lobato.org:10880/dclobato/noca/issues/114) | GET /api/v1/ranking/me | ranking:read | 200, personal ranking |
+| [NOCA #115](https://git.lobato.org:10880/dclobato/noca/issues/115) | GET /api/v1/users/me/badges | badges:read | 200, current earned badges |
 | [NOCA #112](https://git.lobato.org:10880/dclobato/noca/issues/112) | POST /api/v1/problems/{arena_number}/submissions | submissions:create | 201, submission + Location |
 | [NOCA #113](https://git.lobato.org:10880/dclobato/noca/issues/113) | GET /api/v1/submissions/{submission_id} | submissions:verdict | 200, judgment details |
 | [NOCA #413](https://git.lobato.org:10880/dclobato/noca/issues/413) | GET /api/v1/submissions/{submission_id}/source | submissions:source | 200, original UTF-8 text |
@@ -17,7 +18,7 @@ instance. Other operations are implemented in NOCA independently.
 | [NOCA #415](https://git.lobato.org:10880/dclobato/noca/issues/415) | GET /api/v1/problem-sets | problem_sets:list | 200, paginated sets |
 | [NOCA #416](https://git.lobato.org:10880/dclobato/noca/issues/416) | GET /api/v1/problem-sets/{problem_set_id}/problems | problem_sets:problems | 200, paginated problems |
 
-The profile, personal ranking, submission, verdict, original source, catalogue and package operations have client methods in
+The profile, personal ranking, earned badges, submission, verdict, original source, catalogue and package operations have client methods in
 [src/api-contract.ts](../src/api-contract.ts) and [src/api-client.ts](../src/api-client.ts).
 The catalogue and competitor package use the actual REST client directly. The
 remaining operations are recorded for later destination selection work.
@@ -67,6 +68,57 @@ is closed and reopened. No automatic retry occurs. The panel clears stale
 results while fetching and closes on local credential removal, replacement,
 expiration or server change; in-flight requests are cancelled and stale
 responses discarded.
+
+## Earned badges (#115)
+
+`GET /api/v1/users/me/badges` is authorized independently by `badges:read`,
+without profile or ranking reads, and takes no query or body. The authenticated
+JSON is private/no-store. It contains only the owner's current earned badges:
+`computed_at` (durable badge processing watermark in UTC or null), `total`,
+and `items`. Each item contains `badge_key`, `name`, `description`,
+`image_url`, `awarded_at`, `submission_id` and `arena_number`.
+Retain the server order (award time descending, badge key ascending for ties)
+and total; do not infer achievements, recalculate rules or access third-party
+holders. The watermark is not an award time or exact end of a cycle, and may
+remain unchanged as the ledger changes. Show zero for a valid empty list and
+“Not available” for a null watermark.
+
+The client validates the envelope, limiting JSON to 1 MiB and the catalogue
+to 512 uniquely keyed items (client safeguards, not server catalogue limits).
+Missing or invalid required award dates, or invalid non-null watermarks,
+reject the response; UTC timestamps may use `Z` or `+00:00`. Invalid image
+URLs or optional navigation references are omitted rather than blocking the
+list. Public badge images are separately fetched only from an
+absolute same-origin same-deployment URL matching
+`/static/img/badges/<safe-name>.png`, without Authorization, cookies,
+referrer, redirects or cache. Only PNG responses with bounded size (160 KiB)
+and dimensions (1024 × 1024) are accepted. A bounded worker pool, batch
+timeout and 8 MiB aggregate decoded-image budget prevent unbounded loading;
+images outside the budget use fallbacks. The webview embeds distinct data
+URIs once even if multiple badges reference the same image, and does not
+retain its active context while hidden. It displays data URIs for
+accepted images, with a fallback for failed or invalid images, and never
+receives raw image URLs or submission UUIDs. No personalized records or
+images are persisted.
+
+Badge actions use validated references (positive Arena number or submission
+UUID) retained in the extension host, not values provided by the webview.
+Each action is bound to the current view and credential. Concurrent
+duplicates of the same action and reference are ignored with feedback.
+The direct package,
+verdict lookup and original source flows check their own capabilities:
+`problems:package`, `submissions:verdict`, `submissions:source`; no
+permission is inferred from `badges:read`.
+
+Refresh explicitly requests a new list and discards prior data and references,
+including revoked or reanchored badges. 401/403 explain credential/capability
+failures; 429/503 establish a local cooldown respecting Retry-After (seconds
+or HTTP date, capped at one hour), even if the panel is closed/reopened
+or the local token changes on the same deployment, conservatively respecting
+Arena's per-user read limit across tokens without needing profile access.
+Different deployments are independent.
+No automatic retry or polling is performed. Credential or server changes
+close the panel, abort in-flight reads and prevent stale rendering.
 
 ## Submissions and language discovery
 

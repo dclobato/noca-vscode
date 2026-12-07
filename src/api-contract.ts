@@ -30,6 +30,23 @@ export interface PersonalRanking {
   below: RankingEntry[] | null;
 }
 
+/** Current earned badges; invalid optional navigation/image references are omitted. */
+export interface EarnedBadge {
+  badge_key: string;
+  name: string;
+  description: string;
+  image_url: string | null;
+  awarded_at: string;
+  submission_id: string | null;
+  arena_number: number | null;
+}
+
+export interface MyBadges {
+  computed_at: string | null;
+  total: number;
+  items: EarnedBadge[];
+}
+
 export interface CreateSubmission {
   language_id: string;
   source_code: string;

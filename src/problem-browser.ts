@@ -8,6 +8,7 @@ import { ProblemStatements } from "./problem-statement";
 export class ProblemBrowser implements vscode.Disposable {
   private panel: vscode.WebviewPanel | undefined;
   private generation = 0;
+  private lifecycle = 0;
 
   constructor(private readonly configuredServer: () => string | undefined,
               private readonly readCredential: () => Promise<Credential | undefined>,
@@ -43,8 +44,19 @@ export class ProblemBrowser implements vscode.Disposable {
     if (!current || !configured) { return false; }
     try {
       return current.token === credential.token && current.server === credential.server &&
+        (credential.expiresAt === null || credential.expiresAt > Date.now()) &&
         current.expiresAt === credential.expiresAt && normalizeServer(configured) === credential.server;
     } catch { return false; }
+  }
+
+  /** Open the package directly from a validated Arena reference (e.g. a badge). */
+  async openProblem(arenaNumber: number, credential: Credential): Promise<void> {
+    if (!Number.isSafeInteger(arenaNumber) || arenaNumber <= 0) { return; }
+    const lifecycle = this.lifecycle;
+    const valid = async () => lifecycle === this.lifecycle && await this.sameCredential(credential) && lifecycle === this.lifecycle;
+    if (!await valid()) { return; }
+    const client = new ArenaClient(credential.server, async () => await valid() ? credential : undefined);
+    await this.statements.open(arenaNumber, credential.server, client, valid);
   }
 
   private async handleMessage(panel: vscode.WebviewPanel, client: ArenaClient, credential: Credential,
@@ -84,6 +96,7 @@ export class ProblemBrowser implements vscode.Disposable {
 
   dispose(): void {
     ++this.generation;
+    ++this.lifecycle;
     const panel = this.panel;
     this.panel = undefined;
     panel?.dispose();

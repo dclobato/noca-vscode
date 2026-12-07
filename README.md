@@ -14,8 +14,9 @@ leaving the editor.
 > Free-practice submission and background verdict tracking are implemented
 > against NOCA #112 and #113. Submission tracking and browser navigation
 > were exercised on a live Arena; the local submission archive is covered
-> by fixture-based tests. Personal ranking (NOCA #114) and original submission
-> source retrieval (NOCA #413) are implemented and covered by fixture-based tests.
+> by fixture-based tests. Personal ranking (NOCA #114), original submission
+> source retrieval (NOCA #413) and earned badges (NOCA #115) are implemented
+> and covered by fixture-based tests.
 
 ## Features
 
@@ -34,6 +35,8 @@ the same TypeScript extension. macOS is also a planned desktop target.
 - Retrieve your own previously submitted source code by ID, independently of
   verdict access.
 - View your personal ranking and its permitted neighborhood in Arena.
+- View your current achievements and open their associated problems,
+  verdicts or original submissions when authorized.
 
 The extension does not run an online judge locally. NOCA's existing AutoJudge
 infrastructure evaluates each submission.
@@ -46,7 +49,7 @@ Use an Arena server that supports the required operations:
    read your profile, submit solutions and read your own submission verdicts,
    plus the catalogue/package capabilities for browsing and submitting. Add
    `ranking:read` to view your personal ranking and `submissions:source` to
-   retrieve your own original submissions.
+   retrieve your own original submissions. Add `badges:read` for your achievements.
 2. Open the Command Palette (Ctrl+Shift+P) in VS Code and run **NOCA Arena:
    Configure or Replace Token**. Enter your server URL, choose how long to keep
    the token locally (2 hours by default, other durations or until manually
@@ -72,7 +75,7 @@ Memory: 3277 kB
 ## Problem catalogue
 
 The NOCA Arena icon in the VS Code Activity Bar opens a native action menu
-for catalogue, profile, ranking, workspace and connection commands.
+for catalogue, profile, ranking, badges, workspace and connection commands.
 
 Run **NOCA Arena: Problems** with a token granting `problems:search`.
 The catalogue opens in a VS Code tab, with text search, advanced filters,
@@ -133,6 +136,39 @@ open it in your browser without passing the token. Click **Refresh** to fetch
 the ranking again; the extension observes Arena's retry delay when rate-limited
 or temporarily unavailable. Results are not saved locally, and the tab closes
 when the local token is removed, replaced or expires, or the server changes.
+
+## My Badges
+
+Choose **My Badges** under Arena in the sidebar or run **NOCA Arena: My
+Badges** from the Command Palette. The panel needs only `badges:read`,
+independent of the profile and ranking capabilities. It shows your current
+earned achievements (image, name, criterion and award time) and their total
+in the order supplied by Arena, most recent award first.
+
+The **Badge processing reference** is the durable progress watermark of the
+badge worker, not the time each badge was awarded or the exact time the
+worker finished. It may stay the same even when badges change; if no
+watermark is recorded, the panel says **Not available**. An empty list means
+there are no current achievements.
+
+Images are public PNG assets fetched from the configured Arena deployment,
+without the token, cookies or redirects. Unavailable or invalid images
+have a fallback illustration. The list and its images are held in memory
+only. Click **Refresh** to replace the list (including removing revoked
+badges or updating their associated submissions); the panel observes
+Arena's retry delay, with a local cooldown capped at one hour, and never
+automatically retries. The cooldown is retained across token changes on the
+same deployment, because Arena shares the user's read budget across tokens.
+Different deployments have independent cooldowns. Token replacement, removal,
+expiration or a server change closes the personalized panel.
+
+Each badge can offer **Problem #…**, **View verdict** and **Retrieve
+source**, using Arena's associated problem number and submission UUID.
+These actions are optional: they independently need `problems:package`,
+`submissions:verdict` or `submissions:source`, respectively. Repeated clicks
+on the same action and reference are coalesced until that action finishes. The badges
+panel does not request those capabilities to load and does not assume
+that a badge grants them. Arena checks every related request.
 
 ## Submit a solution
 
@@ -320,9 +356,8 @@ Future Arena features include:
 - [#7 — Class problem-set submissions](https://git.lobato.org:10880/dclobato/noca-vscode/issues/7),
   with explicit selection of a problem set instead of private practice.
 - Local example testing, problem-to-file associations, and submission history.
-- Badges and editorials, subject to Arena permissions and availability
-  ([NOCA #115](https://git.lobato.org:10880/dclobato/noca/issues/115),
-  and [#116](https://git.lobato.org:10880/dclobato/noca/issues/116)).
+- Editorials, subject to Arena permissions and availability
+  ([NOCA #116](https://git.lobato.org:10880/dclobato/noca/issues/116)).
 
 ## Development
 

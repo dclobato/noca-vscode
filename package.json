@@ -55,6 +55,10 @@
         "title": "NOCA Arena: My Ranking"
       },
       {
+        "command": "nocaArena.badges",
+        "title": "NOCA Arena: My Badges"
+      },
+      {
         "command": "nocaArena.openWorkspaceProblem",
         "title": "NOCA Arena: Open Workspace Problem"
       },

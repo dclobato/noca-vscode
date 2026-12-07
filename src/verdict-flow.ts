@@ -81,6 +81,12 @@ export class Verdicts implements vscode.Disposable {
       void vscode.window.showWarningMessage("Configure a valid local Arena token first.");
       return;
     }
+    await this.lookupReference(id, credential);
+  }
+
+  /** Shared UUID lookup for other authenticated Arena views. */
+  async lookupReference(id: string, credential: Credential): Promise<void> {
+    if (!isUuid(id) || !await this.same(credential)) { return; }
     await this.track(id, credential, true, await findArchivedWorkspace(credential.server, id));
   }
 
@@ -229,6 +235,7 @@ export class Verdicts implements vscode.Disposable {
     } catch (error) {
       if (!await valid()) { return; }
       message = (error instanceof ArenaError ? error.message : "Could not check the submission.") +
+        (error instanceof ArenaError && error.status === 403 ? " Verdict lookup requires submissions:verdict." : "") +
         " Your submission was not cancelled. Look up its UUID to check again.";
     } finally {
       try {

@@ -1,9 +1,10 @@
-import { CreateSubmission, PersonalRanking, ProblemPage, ProblemQuery, Profile, Submission, SubmissionDetails, SubmissionSource } from "./api-contract";
+import { CreateSubmission, MyBadges, PersonalRanking, ProblemPage, ProblemQuery, Profile, Submission, SubmissionDetails, SubmissionSource } from "./api-contract";
 import { isSubmissionDetails, isUuid } from "./verdict-model";
 import { Buffer } from "node:buffer";
 import { Credential, normalizeServer } from "./credentials";
 import { isProblemPage, parseProblemQuery, problemQueryString } from "./problem-query";
 import { parsePersonalRanking } from "./ranking-model";
+import { parseMyBadges } from "./badge-model";
 
 export class ArenaError extends Error {
   constructor(message: string, readonly status?: number, readonly retryAfter?: string) {
@@ -78,6 +79,41 @@ export class ArenaClient {
 
   getProfile(): Promise<Profile> {
     return this.request("/users/me", "GET");
+  }
+
+  getMyBadges(signal?: AbortSignal): Promise<MyBadges> {
+    return this.request("/users/me/badges", "GET", undefined, undefined, {
+      accept: "application/json, application/problem+json", timeoutMs: 15000,
+      decode: async response => {
+        let value: unknown;
+        try {
+          if (response.status !== 200 || !/^application\/json(?:\s*;|$)/i.test(response.headers.get("Content-Type") ?? "") ||
+              Number(response.headers.get("Content-Length")) > 1024 * 1024 || !response.body) {
+            await response.body?.cancel().catch(() => undefined);
+            throw new Error();
+          }
+          const reader = response.body.getReader();
+          const chunks: Uint8Array[] = [];
+          let size = 0;
+          try {
+            for (;;) {
+              const { done, value: chunk } = await reader.read();
+              if (done) { break; }
+              size += chunk.byteLength;
+              if (size > 1024 * 1024) { throw new Error(); }
+              chunks.push(chunk);
+            }
+          } catch (error) {
+            await reader.cancel().catch(() => undefined);
+            throw error;
+          } finally { reader.releaseLock(); }
+          value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks, size)));
+        } catch { throw new ArenaError("Arena returned an invalid or oversized badges response."); }
+        const badges = parseMyBadges(value, this.server);
+        if (!badges) { throw new ArenaError("Arena returned an unexpected badges response."); }
+        return badges;
+      }
+    }, signal);
   }
 
   getMyRanking(signal?: AbortSignal): Promise<PersonalRanking> {

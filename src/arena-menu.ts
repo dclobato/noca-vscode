@@ -10,7 +10,8 @@ const MENU: MenuItem[] = [
       { label: "Retrieve Submission Source", icon: "file-code", command: "nocaArena.retrieveSubmissionSource" },
       { label: "Open Submission in Browser", icon: "link-external", command: "nocaArena.openSubmission" },
       { label: "My Profile", icon: "account", command: "nocaArena.validateToken" },
-      { label: "My Ranking", icon: "graph", command: "nocaArena.ranking" }
+      { label: "My Ranking", icon: "graph", command: "nocaArena.ranking" },
+      { label: "My Badges", icon: "award", command: "nocaArena.badges" }
     ]
   },
   {

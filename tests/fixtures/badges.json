@@ -1,0 +1,33 @@
+{
+  "computed_at": "2026-12-06T12:15:00Z",
+  "total": 3,
+  "items": [
+    {
+      "badge_key": "oneshot",
+      "name": "One Shot",
+      "description": "Solve a problem on the first attempt.",
+      "image_url": "https://arena.example/training/static/img/badges/oneshot.png",
+      "awarded_at": "2026-11-18T10:15:00Z",
+      "submission_id": "d6996b46-9461-4d39-9aec-3f4db8af89a9",
+      "arena_number": 1250
+    },
+    {
+      "badge_key": "helloworld",
+      "name": "Hello, World!",
+      "description": "Solve at least one problem.",
+      "image_url": "https://arena.example/training/static/img/badges/helloworld.png",
+      "awarded_at": "2026-11-15T14:30:00Z",
+      "submission_id": "3fafeb4a-8664-4dd0-812c-0725d90fb063",
+      "arena_number": 1234
+    },
+    {
+      "badge_key": "marathon",
+      "name": "Marathon",
+      "description": "Keep solving problems.",
+      "image_url": "https://arena.example/training/static/img/badges/marathon.png",
+      "awarded_at": "2026-11-15T14:30:00Z",
+      "submission_id": "3fafeb4a-8664-4dd0-812c-0725d90fb063",
+      "arena_number": 1234
+    }
+  ]
+}
