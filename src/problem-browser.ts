@@ -4,15 +4,18 @@ import { Credential, normalizeServer } from "./credentials";
 import { parseProblemQuery } from "./problem-query";
 import { renderProblemBrowser } from "./problem-browser-view";
 import { ProblemStatements } from "./problem-statement";
+import { isArenaProblemNumber } from "./editorial-model";
 
 export class ProblemBrowser implements vscode.Disposable {
   private panel: vscode.WebviewPanel | undefined;
   private generation = 0;
   private lifecycle = 0;
+  private editorialNumbers = new Set<number>();
 
   constructor(private readonly configuredServer: () => string | undefined,
               private readonly readCredential: () => Promise<Credential | undefined>,
-              private readonly statements: ProblemStatements) {}
+              private readonly statements: ProblemStatements,
+              private readonly openEditorial?: (number: number, credential: Credential) => Promise<void>) {}
 
   async open(): Promise<void> {
     const configured = this.configuredServer();
@@ -26,6 +29,7 @@ export class ProblemBrowser implements vscode.Disposable {
     const panel = vscode.window.createWebviewPanel("nocaArena.problems", "NOCA Arena: Problems",
       vscode.ViewColumn.Active, { enableScripts: true, localResourceRoots: [], retainContextWhenHidden: true });
     this.panel = panel;
+    this.editorialNumbers.clear();
     const client = new ArenaClient(credential.server, async () =>
       await this.sameCredential(credential) ? credential : undefined);
     const subscription = panel.webview.onDidReceiveMessage((message: unknown) => {
@@ -33,7 +37,7 @@ export class ProblemBrowser implements vscode.Disposable {
     });
     panel.onDidDispose(() => {
       subscription.dispose();
-      if (this.panel === panel) { this.panel = undefined; ++this.generation; }
+      if (this.panel === panel) { this.panel = undefined; this.editorialNumbers.clear(); ++this.generation; }
     });
     panel.webview.html = renderProblemBrowser(crypto.randomUUID());
   }
@@ -56,13 +60,28 @@ export class ProblemBrowser implements vscode.Disposable {
     const valid = async () => lifecycle === this.lifecycle && await this.sameCredential(credential) && lifecycle === this.lifecycle;
     if (!await valid()) { return; }
     const client = new ArenaClient(credential.server, async () => await valid() ? credential : undefined);
-    await this.statements.open(arenaNumber, credential.server, client, valid);
+    const editorial = this.openEditorial;
+    await this.statements.open(arenaNumber, credential.server, client, valid,
+      editorial ? () => editorial(arenaNumber, credential) : undefined);
   }
 
   private async handleMessage(panel: vscode.WebviewPanel, client: ArenaClient, credential: Credential,
                               message: unknown): Promise<void> {
     if (this.panel !== panel || !message || typeof message !== "object") { return; }
     const m = message as Record<string, unknown>;
+    if (m.type === "openEditorial") {
+      const number = m.arena_number;
+      if (!this.openEditorial || !isArenaProblemNumber(number) || !this.editorialNumbers.has(number)) { return; }
+      try {
+        const valid = await this.sameCredential(credential);
+        if (this.panel !== panel || !this.editorialNumbers.has(number)) { return; }
+        if (!valid) { this.dispose(); return; }
+        await this.openEditorial(number, credential);
+      } catch {
+        if (this.panel === panel) { void vscode.window.showWarningMessage("Could not open the Arena editorial."); }
+      }
+      return;
+    }
     const request = ++this.generation;
     try {
       const valid = await this.sameCredential(credential);
@@ -71,7 +90,7 @@ export class ProblemBrowser implements vscode.Disposable {
       if (m.type === "openProblem" || m.type === "openProblemInBrowser") {
         if (typeof m.arena_number === "number" && Number.isSafeInteger(m.arena_number) && m.arena_number > 0) {
           if (m.type === "openProblem") {
-            await this.statements.open(m.arena_number, credential.server, client, () => this.sameCredential(credential));
+            await this.openProblem(m.arena_number, credential);
           } else {
             await vscode.env.openExternal(vscode.Uri.parse(credential.server + "/problems/" + m.arena_number));
           }
@@ -81,10 +100,12 @@ export class ProblemBrowser implements vscode.Disposable {
       if (m.type !== "search" || typeof m.requestId !== "number" || !Number.isSafeInteger(m.requestId)) { return; }
       const query = parseProblemQuery(m.query);
       if (!query) { throw new ArenaError("Invalid problem search filters."); }
+      this.editorialNumbers.clear();
       const page = await client.listProblems(query);
       const stillValid = await this.sameCredential(credential);
       if (this.panel !== panel || request !== this.generation) { return; }
       if (!stillValid) { this.dispose(); return; }
+      this.editorialNumbers = new Set(page.items.map(problem => problem.arena_number));
       await panel.webview.postMessage({ type: "page", data: page, requestId: m.requestId });
     } catch (error) {
       if (this.panel === panel && request === this.generation) {
@@ -99,6 +120,7 @@ export class ProblemBrowser implements vscode.Disposable {
     ++this.lifecycle;
     const panel = this.panel;
     this.panel = undefined;
+    this.editorialNumbers.clear();
     panel?.dispose();
     this.statements.dispose();
   }

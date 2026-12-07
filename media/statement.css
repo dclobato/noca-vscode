@@ -73,3 +73,11 @@ td[align="right"], th[align="right"] { text-align: right; }
 
 #refresh-context { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
 #refresh-context:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground); }
+
+#open-editorial { border: 1px solid transparent; padding: 7px 13px; border-radius: 4px; font: inherit;
+  cursor: pointer; background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+#open-editorial:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground); }
+#open-editorial:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+#open-editorial:disabled { opacity: .5; cursor: default; }
+#editorial-hint { flex: 1 1 240px; overflow-wrap: anywhere; }
+.external-placeholder { color: var(--vscode-descriptionForeground); font-style: italic; overflow-wrap: anywhere; }

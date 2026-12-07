@@ -1,0 +1,6 @@
+{
+  "arena_number": 1234,
+  "title": "Shortest Path — solução",
+  "release_policy": "always",
+  "editorial": "## Solution — ação\r\n\r\nUse **dynamic programming** and the recurrence $x^2 + y^2$.\r\n\r\n::: table-align center\r\n\r\n| State | Value |\r\n| --- | --- |\r\n| $x$ | 2 |\r\n\r\n```cpp\r\nint main() { return 0; }\r\n```\r\n\r\n```mermaid\r\ngraph TD\r\n  A --> B\r\n```\r\n\r\n```dot\r\ndigraph G { a -> b; }\r\n```\r\n\r\n```mermaid\r\nNOCA_PRIVATE_DIAGRAM_MARKER\r\n```\r\n\r\n[Reference](https://example.invalid/reference) ![external illustration](https://example.invalid/image.png)\r\n\r\n<script>window.editorialActive = true</script>\r\n<img src=\"https://example.invalid/active.png\" onerror=\"window.editorialActive = true\">\r\n\r\n</script><script>window.editorialActive = true</script>\r\n"
+}

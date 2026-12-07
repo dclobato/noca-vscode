@@ -51,6 +51,10 @@
         "title": "NOCA Arena: Problems"
       },
       {
+        "command": "nocaArena.openEditorial",
+        "title": "NOCA Arena: Open Editorial"
+      },
+      {
         "command": "nocaArena.ranking",
         "title": "NOCA Arena: My Ranking"
       },
@@ -125,6 +129,7 @@
     "test": "npm run compile && node --test tests/*.test.cjs",
     "prepare:renderer": "node scripts/renderer-assets.cjs",
     "check:arena-assets": "node scripts/renderer-assets.cjs --check-arena",
+    "check:renderer-smoke": "npm run compile && node scripts/check-renderer-smoke.cjs",
     "precompile": "npm run prepare:renderer",
     "prewatch": "npm run prepare:renderer"
   },

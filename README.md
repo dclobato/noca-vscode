@@ -15,7 +15,8 @@ leaving the editor.
 > against NOCA #112 and #113. Submission tracking and browser navigation
 > were exercised on a live Arena; the local submission archive is covered
 > by fixture-based tests. Personal ranking (NOCA #114), original submission
-> source retrieval (NOCA #413) and earned badges (NOCA #115) are implemented
+> source retrieval (NOCA #413), earned badges (NOCA #115) and editorial
+> retrieval (NOCA #116) are implemented
 > and covered by fixture-based tests.
 
 ## Features
@@ -37,6 +38,7 @@ the same TypeScript extension. macOS is also a planned desktop target.
 - View your personal ranking and its permitted neighborhood in Arena.
 - View your current achievements and open their associated problems,
   verdicts or original submissions when authorized.
+- Read authorized problem editorials without leaving VS Code.
 
 The extension does not run an online judge locally. NOCA's existing AutoJudge
 infrastructure evaluates each submission.
@@ -49,7 +51,8 @@ Use an Arena server that supports the required operations:
    read your profile, submit solutions and read your own submission verdicts,
    plus the catalogue/package capabilities for browsing and submitting. Add
    `ranking:read` to view your personal ranking and `submissions:source` to
-   retrieve your own original submissions. Add `badges:read` for your achievements.
+   retrieve your own original submissions. Add `badges:read` for your achievements
+   and `editorials:read` to read released editorials.
 2. Open the Command Palette (Ctrl+Shift+P) in VS Code and run **NOCA Arena:
    Configure or Replace Token**. Enter your server URL, choose how long to keep
    the token locally (2 hours by default, other durations or until manually
@@ -119,6 +122,34 @@ not an updated authorization or server state. Previously prepared folders
 are supported. Automatic restoration does not bypass Workspace Trust. For repeated practice,
 trust a dedicated parent directory using **Workspaces: Manage Workspace Trust**
 so newly created problem folders inherit trust.
+
+## Problem editorials
+
+Run **NOCA Arena: Open Editorial** from the Command Palette or Arena sidebar
+and enter the problem's public Arena number. The **Editorial** action in
+catalogue results and **Open Editorial** in an online or prepared-workspace
+statement use that problem's number and server instead. The token needs
+`editorials:read`, independently of `problems:search`, `problems:package`
+and profile access.
+
+Every explicit opening (including reopening an existing editorial tab)
+queries Arena again. The availability shown in the statement is a dated
+competitor-package hint, not authorization; a previously unavailable
+editorial may become available and a previously available one may be
+withdrawn. Arena enforces the current release policy and problem visibility.
+All HTTP 404 outcomes appear as **Editorial not available**, without
+distinguishing missing, unreleased or inaccessible content. If editorials
+are never available, verify your Arena deployment supports NOCA #116.
+
+Authorized Markdown is rendered locally using the same secure pipeline as
+statements: formatted prose, code, tables, KaTeX math, Mermaid and Graphviz.
+External images and links are represented as inert text (including image
+alt text when supplied), and active HTML is not loaded or executed.
+The extension never passes its token to resources mentioned in the editorial.
+Content is not imported into the workspace or saved in an offline cache.
+The panel closes when the token changes, is removed or expires, or the
+configured server changes. Use **Open Editorial** again to retry after
+temporary errors or rate limits.
 
 ## Personal ranking
 
@@ -356,8 +387,6 @@ Future Arena features include:
 - [#7 — Class problem-set submissions](https://git.lobato.org:10880/dclobato/noca-vscode/issues/7),
   with explicit selection of a problem set instead of private practice.
 - Local example testing, problem-to-file associations, and submission history.
-- Editorials, subject to Arena permissions and availability
-  ([NOCA #116](https://git.lobato.org:10880/dclobato/noca/issues/116)).
 
 ## Development
 

@@ -20,7 +20,8 @@ export class ProblemStatements implements vscode.Disposable {
 
   constructor(private readonly extensionUri: vscode.Uri) {}
 
-  async open(arenaNumber: number, server: string, client: ArenaClient, valid: () => Promise<boolean>): Promise<void> {
+  async open(arenaNumber: number, server: string, client: ArenaClient, valid: () => Promise<boolean>,
+             openEditorial?: () => Promise<void>): Promise<void> {
     const existing = this.panels.get(arenaNumber);
     if (existing) { existing.reveal(); return; }
     const media = vscode.Uri.joinPath(this.extensionUri, "media");
@@ -29,6 +30,7 @@ export class ProblemStatements implements vscode.Disposable {
     this.panels.set(arenaNumber, panel);
     let busy = false;
     let ready = false;
+    let openingEditorial = false;
     const active = async () => this.panels.get(arenaNumber) === panel && await valid();
     const updateStatus = (message: string, done = false) => {
       if (this.panels.get(arenaNumber) === panel) {
@@ -36,8 +38,17 @@ export class ProblemStatements implements vscode.Disposable {
       }
     };
     const listener = panel.webview.onDidReceiveMessage((message: unknown) => {
-      if (!ready || busy || !message || typeof message !== "object" ||
-          (message as Record<string, unknown>).type !== "prepareWorkspace") { return; }
+      if (!ready || !message || typeof message !== "object") { return; }
+      const type = (message as Record<string, unknown>).type;
+      if (type === "openEditorial" && openEditorial) {
+        if (openingEditorial) { return; }
+        openingEditorial = true;
+        void (async () => { if (await active() && this.panels.get(arenaNumber) === panel) { await openEditorial(); } })()
+          .catch(() => { if (this.panels.get(arenaNumber) === panel) { void vscode.window.showWarningMessage("Could not open the Arena editorial."); } })
+          .finally(() => { openingEditorial = false; });
+        return;
+      }
+      if (busy || type !== "prepareWorkspace") { return; }
       busy = true;
       void prepareWorkspace(arenaNumber, server, client, active, panel, updateStatus)
         .catch(error => updateStatus(error instanceof ArenaError ? error.message : "Could not prepare the Arena workspace."))
@@ -62,7 +73,7 @@ export class ProblemStatements implements vscode.Disposable {
         cspSource: panel.webview.cspSource,
         nonce: crypto.randomUUID(),
         uri: name => panel.webview.asWebviewUri(vscode.Uri.joinPath(media, ...name.split("/"))).toString()
-      });
+      }, false, false, !!openEditorial);
     } catch (error) {
       if (this.panels.get(arenaNumber) !== panel) { return; }
       const message = error instanceof ArenaError ? error.message : "Could not open the competitor package.";

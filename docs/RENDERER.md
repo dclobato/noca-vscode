@@ -3,7 +3,8 @@
 The Arena's competitor package contains data only. The extension builds and
 ships the rendering libraries itself; it does not fetch JS/CSS from the Arena
 server or a CDN at runtime. The ZIP reader is local Node.js code. Statement
-previews and sample explanations use the same Markdown/KaTeX/diagram pipeline.
+previews, sample explanations and authorized editorial previews use the
+same Markdown/KaTeX/diagram pipeline.
 
 ## Source of truth
 
@@ -61,15 +62,43 @@ The generated folder is not committed to Git, but is included in the VSIX.
 Only the browser distributions, fonts, attribution material and the ZIP reader
 runtime dependency are packaged; development dependencies stay out of the VSIX.
 
-The webview loads assets from the extension's own media directory, not from
+The shared pipeline in `media/markdown-renderer.js` and the shared
+webview assets in `src/markdown-view.ts` serve both statement and editorial
+views. The editorial has its own entry script and inert JSON payload, not a
+simulated competitor package. The webview loads assets from the extension's own media directory, not from
 `statement.md` or a server-provided URL. Its CSP restricts scripts to the
 extension's nonce, network access to the extension resource origin, fonts
 to bundled resources, and images to inert data URLs. Markdown is parsed,
 math spans restored, then sanitized with an explicit tag/attribute allowlist and reconstructed as
-an inert DOM tree without copying URL-bearing or active attributes.
+an inert DOM tree without copying URL-bearing or active attributes. External
+Markdown links and images are not interactive or automatically fetched.
+The editorial preview replaces them with inert text markers (including image
+alt text); the statement preview retains its existing behavior.
+The shared NOCA Markdown directives only affect presentation (paragraph and
+table alignment, borders, and escaped dollars); no directive resolves paths,
+samples or package assets, so they also apply to editorials.
 Diagrams are rendered as sanitized SVG images; Mermaid uses strict settings;
 Graphviz runs in a bounded worker and retains source on failure. No package
 scripts are loaded or executed. The preview is in memory. **Prepare Workspace** explicitly downloads the
 complete ZIP again and imports its public files into a new local directory;
 no ZIP or credentials are saved. The association file retains the dated
 class assignment and free-practice snapshot so it is visible offline.
+
+## Real-browser smoke test
+
+The automated Node suite checks the CSP, inert JSON and deferred-script
+loading order. For a real-DOM regression check after changing the renderer,
+run the optional smoke test with a local Chromium or Chrome executable:
+
+```sh
+npm run check:renderer-smoke -- /path/to/chromium
+```
+
+It starts a temporary loopback server for the bundled assets and fabricated
+`tests/fixtures/editorial.json` / `package-standard.zip` fixtures, uses the
+browser's local DevTools protocol and leaves its browser sandbox enabled.
+Verify Markdown/code/tables, KaTeX, Mermaid, Graphviz, a presentation
+directive, invalid-diagram fallback, link and image placeholders, no
+active fixture HTML, no external requests or leaked diagram diagnostics,
+and the existing statement view. No live Arena, token or new npm dependency
+is used.

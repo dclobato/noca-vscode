@@ -16,7 +16,8 @@ export class LocalStatements implements vscode.Disposable {
   constructor(private readonly extensionUri: vscode.Uri,
     private readonly configured: () => string | undefined,
     private readonly readCredential: () => Promise<Credential | undefined>,
-    private readonly submitSolution: (document?: vscode.TextDocument, problem?: LocalProblem) => Promise<void>) {}
+    private readonly submitSolution: (document?: vscode.TextDocument, problem?: LocalProblem) => Promise<void>,
+    private readonly openEditorial?: (number: number, server: string) => Promise<void>) {}
 
   /** Startup restoration only for a single trusted Arena workspace. */
   async restore(): Promise<void> {
@@ -116,9 +117,20 @@ export class LocalStatements implements vscode.Disposable {
       this.panels.set(problem.directory, panel);
       let refreshing = false;
       let submitting = false;
+      let openingEditorial = false;
       const listener = panel.webview.onDidReceiveMessage((message: unknown) => {
         if (!message || typeof message !== "object") { return; }
         const type = (message as Record<string, unknown>).type;
+        if (type === "openEditorial" && this.openEditorial) {
+          if (openingEditorial) { return; }
+          openingEditorial = true;
+          void this.editorial(problem, panel).catch(error => {
+            if (this.panels.get(problem.directory) === panel) {
+              void vscode.window.showWarningMessage(error instanceof ArenaError ? error.message : "Could not open the Arena editorial.");
+            }
+          }).finally(() => { openingEditorial = false; });
+          return;
+        }
         if (type === "submitWorkspaceSolution") {
           if (submitting || refreshing) {
             void panel.webview.postMessage({ type: "submissionStatus", message: "An Arena action is already in progress." });
@@ -178,7 +190,16 @@ export class LocalStatements implements vscode.Disposable {
     panel.webview.html = renderStatementView(preview, {
       cspSource: panel.webview.cspSource, nonce: crypto.randomUUID(),
       uri: name => panel.webview.asWebviewUri(vscode.Uri.joinPath(media, ...name.split("/"))).toString()
-    }, true, hasSolution);
+    }, true, hasSolution, !!this.openEditorial);
+  }
+
+  private async editorial(problem: LocalProblem, panel: vscode.WebviewPanel): Promise<void> {
+    const current = await this.tryAssociation(problem.directory);
+    if (this.disposed || this.panels.get(problem.directory) !== panel) { return; }
+    if (!current || current.server !== problem.server || current.context.arena_number !== problem.context.arena_number) {
+      throw new ArenaError("The workspace problem association changed. Reopen its statement to check the editorial.");
+    }
+    await this.openEditorial?.(current.context.arena_number, current.server);
   }
 
   private async refresh(problem: LocalProblem, panel: vscode.WebviewPanel): Promise<void> {

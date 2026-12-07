@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const TOKEN = 'noca_at_' + 'a'.repeat(43);
 const ranking = require('./fixtures/ranking.json');
 const badges = require('./fixtures/badges.json');
+const editorial = require('./fixtures/editorial.json');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8iAAAAAASUVORK5CYII=', 'base64');
 const SUBMISSION_ID = '3fafeb4a-8664-4dd0-812c-0725d90fb063';
 const source = '// olá 🧪\r\nint main() { return 0; }\r\n';
@@ -28,7 +29,8 @@ function problem(status, headers = {}) {
   return new Response(JSON.stringify({ type: 'about:blank', title: 'Mock error', status }),
     { status, headers: { 'Content-Type': 'application/problem+json', ...headers } });
 }
-function mockArena({ errorStatus, prefix = '', capabilities = ['profile:read', 'submissions:create', 'submissions:verdict', 'submissions:source', 'ranking:read', 'badges:read'] } = {}) {
+function mockArena({ errorStatus, prefix = '', editorialPolicy = 'always', editorialSolved = false, editorialExists = true,
+  problemVisible = true, capabilities = ['profile:read', 'submissions:create', 'submissions:verdict', 'submissions:source', 'ranking:read', 'badges:read', 'editorials:read'] } = {}) {
   const calls = [];
   const transport = async (url, options) => {
     calls.push({ url, options });
@@ -75,6 +77,15 @@ function mockArena({ errorStatus, prefix = '', capabilities = ['profile:read', '
       const archive = require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures', 'package-standard.zip'));
       return new Response(archive, { headers: { 'Content-Type': 'application/zip' } });
     }
+    if (path === prefix + '/api/v1/problems/1234/editorial' && options.method === 'GET') {
+      assert.equal(options.cache, 'no-store');
+      assert.equal(options.headers['Cache-Control'], 'no-store');
+      assert.equal(options.body, undefined);
+      assert.equal(new URL(url).search, '');
+      if (!capabilities.includes('editorials:read')) return problem(403);
+      if (!editorialExists || !problemVisible || editorialPolicy === 'never' || (editorialPolicy === 'after_ac' && !editorialSolved)) return problem(404);
+      return Response.json({ ...editorial, release_policy: editorialPolicy }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
     if (path === prefix + '/api/v1/submissions/' + SUBMISSION_ID && options.method === 'GET') {
       return capabilities.includes('submissions:verdict') ? Response.json(verdict) : problem(403);
     }
@@ -93,4 +104,4 @@ function mockArena({ errorStatus, prefix = '', capabilities = ['profile:read', '
   };
   return { transport, calls };
 }
-module.exports = { mockArena, TOKEN, SUBMISSION_ID, profile, submission, verdict, ranking, source, badges, PNG };
+module.exports = { mockArena, TOKEN, SUBMISSION_ID, profile, submission, verdict, ranking, source, badges, PNG, editorial };

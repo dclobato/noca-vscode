@@ -47,6 +47,14 @@ export interface MyBadges {
   items: EarnedBadge[];
 }
 
+/** The authorized projection of NOCA #116. A 'never' policy cannot return 200. */
+export interface ProblemEditorial {
+  arena_number: number;
+  title: string;
+  release_policy: "always" | "after_ac";
+  editorial: string;
+}
+
 export interface CreateSubmission {
   language_id: string;
   source_code: string;

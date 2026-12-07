@@ -1,44 +1,27 @@
 import { StatementPreview } from "./problem-package";
+import { htmlText, inertJson, markdownHead, MarkdownAssets, rendererAssetNode } from "./markdown-view";
 
-interface Assets {
-  cspSource: string;
-  nonce: string;
-  uri: (path: string) => string;
-}
-
-function htmlText(text: string): string {
-  return text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+function editorialHint(pkg: StatementPreview): string {
+  const available = pkg.context.editorial_available;
+  const generated = pkg.context.generated_at;
+  const date = generated && Number.isFinite(Date.parse(generated)) ? " (" + new Date(generated).toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC") + ")" : "";
+  const state = available === undefined ? "Availability not recorded in this package." :
+    available ? "Package snapshot" + date + ": editorial was available." : "Package snapshot" + date + ": editorial was not available.";
+  return state + " Arena checks access again when opened.";
 }
 
 /** The package is serialized only as inert JSON, never script source or HTML. */
-export function renderStatementView(pkg: StatementPreview, assets: Assets, localWorkspace = false, hasSolution = false): string {
-  const { cspSource, nonce, uri } = assets;
-  const script = (path: string) => `<script nonce="${htmlText(nonce)}" src="${htmlText(uri(path))}" defer></script>`;
-  const data = JSON.stringify(pkg).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${htmlText(nonce)}' 'wasm-unsafe-eval'; style-src ${htmlText(cspSource)} 'unsafe-inline'; font-src ${htmlText(cspSource)}; img-src data:; connect-src ${htmlText(cspSource)}; worker-src blob:;">
-<title>${htmlText(pkg.context.title)}</title>
-<link rel="stylesheet" href="${htmlText(uri("vendor/katex.min.css"))}">
-<link rel="stylesheet" href="${htmlText(uri("statement.css"))}">
-${script("vendor/marked.min.js")}
-${script("vendor/purify.min.js")}
-${script("markdown-directives.js")}
-${script("noca-math-shield.js")}
-${script("vendor/katex.min.js")}
-${script("vendor/auto-render.min.js")}
-${script("vendor/mermaid.tiny.js")}
-${script("statement.js")}
-</head>
+export function renderStatementView(pkg: StatementPreview, assets: MarkdownAssets, localWorkspace = false, hasSolution = false,
+                                    hasEditorialAction = false): string {
+  return `${markdownHead(pkg.context.title, assets, "statement.js")}
 <body>
 <main>
   <header class="problem-header">
     <p class="eyebrow">NOCA Arena · Problem <span id="problem-number"></span></p>
     <h1 id="problem-title"></h1>
     <div id="problem-meta"></div>
+    ${hasEditorialAction ? `<div class="workspace-actions"><button type="button" id="open-editorial">Open Editorial</button>
+    <span id="editorial-hint" class="muted">${htmlText(editorialHint(pkg))}</span></div>` : ""}
     <section id="assignment-context" class="assignment-context" aria-label="Class assignments" hidden></section>
     ${localWorkspace ? `<p class="muted">Local workspace snapshot · available offline</p>
     <div class="workspace-actions"><button id="refresh-context" type="button">Refresh Arena Context</button>
@@ -56,8 +39,8 @@ ${script("statement.js")}
   <p id="preview-note" class="muted" hidden></p>
   <p id="render-note" role="status" class="muted" hidden></p>
 </main>
-<script type="application/json" id="package-data">${data}</script>
-<div id="renderer-assets" data-viz="${htmlText(uri("vendor/viz-global.js"))}" hidden></div>
+<script type="application/json" id="package-data">${inertJson(pkg)}</script>
+${rendererAssetNode(assets)}
 </body>
 </html>`;
 }

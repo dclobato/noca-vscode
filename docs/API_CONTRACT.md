@@ -10,6 +10,7 @@ instance. Other operations are implemented in NOCA independently.
 | [NOCA #414](https://git.lobato.org:10880/dclobato/noca/issues/414) | GET /api/v1/users/me | profile:read | 200, profile |
 | [NOCA #114](https://git.lobato.org:10880/dclobato/noca/issues/114) | GET /api/v1/ranking/me | ranking:read | 200, personal ranking |
 | [NOCA #115](https://git.lobato.org:10880/dclobato/noca/issues/115) | GET /api/v1/users/me/badges | badges:read | 200, current earned badges |
+| [NOCA #116](https://git.lobato.org:10880/dclobato/noca/issues/116) | GET /api/v1/problems/{arena_number}/editorial | editorials:read | 200, authorized original Markdown |
 | [NOCA #112](https://git.lobato.org:10880/dclobato/noca/issues/112) | POST /api/v1/problems/{arena_number}/submissions | submissions:create | 201, submission + Location |
 | [NOCA #113](https://git.lobato.org:10880/dclobato/noca/issues/113) | GET /api/v1/submissions/{submission_id} | submissions:verdict | 200, judgment details |
 | [NOCA #413](https://git.lobato.org:10880/dclobato/noca/issues/413) | GET /api/v1/submissions/{submission_id}/source | submissions:source | 200, original UTF-8 text |
@@ -18,7 +19,7 @@ instance. Other operations are implemented in NOCA independently.
 | [NOCA #415](https://git.lobato.org:10880/dclobato/noca/issues/415) | GET /api/v1/problem-sets | problem_sets:list | 200, paginated sets |
 | [NOCA #416](https://git.lobato.org:10880/dclobato/noca/issues/416) | GET /api/v1/problem-sets/{problem_set_id}/problems | problem_sets:problems | 200, paginated problems |
 
-The profile, personal ranking, earned badges, submission, verdict, original source, catalogue and package operations have client methods in
+The profile, personal ranking, earned badges, editorial, submission, verdict, original source, catalogue and package operations have client methods in
 [src/api-contract.ts](../src/api-contract.ts) and [src/api-client.ts](../src/api-client.ts).
 The catalogue and competitor package use the actual REST client directly. The
 remaining operations are recorded for later destination selection work.
@@ -119,6 +120,46 @@ Arena's per-user read limit across tokens without needing profile access.
 Different deployments are independent.
 No automatic retry or polling is performed. Credential or server changes
 close the panel, abort in-flight reads and prevent stale rendering.
+
+## Problem editorials (#116)
+
+`GET /api/v1/problems/{arena_number}/editorial` requires the independent
+`editorials:read` capability, a positive public 32-bit Arena number, and
+no query or body. No profile, catalogue, competitor-package or verdict
+request is required to authorize this operation. A private/no-store 200
+response contains `arena_number`, `title`, `release_policy` and
+`editorial` (original UTF-8 Markdown). The client validates the number
+matches the request, the title and original text, and a released policy
+(`always` or `after_ac`; `never` cannot produce an authorized 200).
+The response is bounded to 4 MiB of JSON and 512 KiB of UTF-8 Markdown,
+matching the backend's package Markdown limit while allowing JSON escaping.
+
+The server controls visibility and the current policy; `after_ac` depends
+on the server's global solved status, not local result or role information.
+A 404 has exactly the same user-facing message for all reasons, including
+absence, nonpublication and lack of access. Handle 401/403/422/429/503
+without exposing body content; 429/503 respect Retry-After (seconds or HTTP
+date, local cooldown capped at one hour), shared per deployment across
+editorial tabs and token changes. No automatic retries.
+
+Every explicit **Open Editorial** (direct command, catalogue row, online
+or local statement action) revalidates by calling the endpoint, subject
+to the local cooldown and coalescing of an already pending request, and
+discards earlier content before requesting it. The package field
+`editorial_available` is only a snapshot availability hint; both true
+and false, as well as older missing hints, allow an explicit lookup.
+Contextual actions bind to the associated problem and deployment;
+the extension never accepts credentials or a configured server address
+from Markdown or an untrusted workspace. The panel is in-memory only and
+closes on credential/server changes; in-flight responses are cancelled
+and stale results are discarded.
+
+The authorized Markdown is embedded in inert JSON and consumed by the
+same locally bundled Markdown renderer used by statements. No HTML
+scripts, active links, remote images or other external resources are
+loaded; external links and images have inert text placeholders instead.
+Renderer diagnostics do not log editorial source. The webview receives no token and does not persist its contents
+in workspace files. See [renderer details](RENDERER.md).
 
 ## Submissions and language discovery
 

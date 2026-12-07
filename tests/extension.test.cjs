@@ -14,18 +14,20 @@ test('configuration UI preselects two hours, permits forever, and removes token'
   let panel;
   let rankingPanel;
   let badgesPanel;
+  let editorialPanel;
   let panelDisposed = false;
   const status = { show() {}, dispose() {} };
   const fake = {
     StatusBarAlignment: { Right: 1 },
     ViewColumn: { Active: 1 },
     ConfigurationTarget: { Global: 1 },
+    Uri: { joinPath: (_root, ...parts) => parts.join('/') },
     window: {
       createStatusBarItem: () => status,
       registerTreeDataProvider: () => ({ dispose() {} }),
       createWebviewPanel(id, _title, _column, options) {
-        assert.equal(options.enableScripts, id === 'nocaArena.ranking' || id === 'nocaArena.badges');
-        assert.deepEqual(options.localResourceRoots, []);
+        assert.equal(options.enableScripts, id === 'nocaArena.ranking' || id === 'nocaArena.badges' || id === 'nocaArena.editorial');
+        assert.deepEqual(options.localResourceRoots, id === 'nocaArena.editorial' ? ['media'] : []);
         let onDispose;
         if (id === 'nocaArena.ranking') {
           rankingPanel = { webview: { onDidReceiveMessage: () => ({ dispose() {} }) }, disposed: false,
@@ -36,6 +38,11 @@ test('configuration UI preselects two hours, permits forever, and removes token'
           badgesPanel = { webview: { onDidReceiveMessage: () => ({ dispose() {} }) }, disposed: false,
             reveal() {}, onDidDispose(fn) { onDispose = fn; }, dispose() { this.disposed = true; onDispose?.(); } };
           return badgesPanel;
+        }
+        if (id === 'nocaArena.editorial') {
+          editorialPanel = { webview: { cspSource: 'https://assets.example', asWebviewUri: path => 'https://assets.example/' + path }, disposed: false,
+            reveal() {}, onDidDispose(fn) { onDispose = fn; }, dispose() { this.disposed = true; onDispose?.(); } };
+          return editorialPanel;
         }
         panelDisposed = false;
         panel = { webview: {}, reveal() {}, onDidDispose(fn) { onDispose = fn; },
@@ -60,6 +67,7 @@ test('configuration UI preselects two hours, permits forever, and removes token'
       },
       async showInputBox(options) {
         if (options.password) { passwordMasked = true; return TOKEN; }
+        if (options.title === 'NOCA Arena: Open Editorial') return '1234';
         return 'https://arena.example';
       },
       async showInformationMessage() {},
@@ -101,6 +109,7 @@ test('configuration UI preselects two hours, permits forever, and removes token'
   extension.activate(context);
   assert.ok(commands.has('nocaArena.ranking'));
   assert.ok(commands.has('nocaArena.badges'));
+  assert.ok(commands.has('nocaArena.openEditorial'));
   assert.ok(commands.has('nocaArena.retrieveSubmissionSource'));
   assert.ok(commands.has('nocaArena.retrieveSourceFromVerdict'));
   const originalFetch = global.fetch;
@@ -125,6 +134,9 @@ test('configuration UI preselects two hours, permits forever, and removes token'
     assert.match(badgesPanel.webview.html, /My Badges/);
     assert.match(badgesPanel.webview.html, /Hello, World!/);
     assert.match(badgesPanel.webview.html, /data:image\/png;base64,/);
+    await commands.get('nocaArena.openEditorial')();
+    assert.match(editorialPanel.webview.html, /Shortest Path/);
+    assert.match(editorialPanel.webview.html, /id="editorial-data"/);
     selected = '10min';
     const shortBefore = Date.now();
     await commands.get('nocaArena.configureToken')();
@@ -133,6 +145,7 @@ test('configuration UI preselects two hours, permits forever, and removes token'
     assert.ok(shortDeadline <= Date.now() + 600000);
     assert.equal(rankingPanel.disposed, true);
     assert.equal(badgesPanel.disposed, true);
+    assert.equal(editorialPanel.disposed, true);
     selected = 'forever';
     await commands.get('nocaArena.configureToken')();
     assert.equal(panelDisposed, true);
@@ -144,10 +157,13 @@ test('configuration UI preselects two hours, permits forever, and removes token'
     assert.equal(rankingPanel.disposed, false);
     await commands.get('nocaArena.badges')();
     assert.equal(badgesPanel.disposed, false);
+    await commands.get('nocaArena.openEditorial')();
+    assert.equal(editorialPanel.disposed, false);
     await commands.get('nocaArena.removeToken')();
     assert.equal(panelDisposed, true);
     assert.equal(rankingPanel.disposed, true);
     assert.equal(badgesPanel.disposed, true);
+    assert.equal(editorialPanel.disposed, true);
     assert.equal(secrets.size, 0);
     assert.match(status.tooltip, /No local Arena token/);
   } finally {

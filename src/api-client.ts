@@ -1,10 +1,11 @@
-import { CreateSubmission, MyBadges, PersonalRanking, ProblemPage, ProblemQuery, Profile, Submission, SubmissionDetails, SubmissionSource } from "./api-contract";
+import { CreateSubmission, MyBadges, PersonalRanking, ProblemEditorial, ProblemPage, ProblemQuery, Profile, Submission, SubmissionDetails, SubmissionSource } from "./api-contract";
 import { isSubmissionDetails, isUuid } from "./verdict-model";
 import { Buffer } from "node:buffer";
 import { Credential, normalizeServer } from "./credentials";
 import { isProblemPage, parseProblemQuery, problemQueryString } from "./problem-query";
 import { parsePersonalRanking } from "./ranking-model";
 import { parseMyBadges } from "./badge-model";
+import { isArenaProblemNumber, parseProblemEditorial } from "./editorial-model";
 
 export class ArenaError extends Error {
   constructor(message: string, readonly status?: number, readonly retryAfter?: string) {
@@ -79,6 +80,51 @@ export class ArenaClient {
 
   getProfile(): Promise<Profile> {
     return this.request("/users/me", "GET");
+  }
+
+  async getProblemEditorial(arenaNumber: number, signal?: AbortSignal): Promise<ProblemEditorial> {
+    if (!isArenaProblemNumber(arenaNumber)) { throw new ArenaError("Invalid problem number."); }
+    try {
+      return await this.request(`/problems/${arenaNumber}/editorial`, "GET", undefined, undefined, {
+        accept: "application/json, application/problem+json", timeoutMs: 15000,
+        decode: async response => {
+          // JSON escaping can expand 512 KiB of Markdown by up to six times.
+          const maxBytes = 4 * 1024 * 1024;
+          if (response.status !== 200 || !/^application\/json(?:\s*;|$)/i.test(response.headers.get("Content-Type") ?? "") ||
+              Number(response.headers.get("Content-Length")) > maxBytes || !response.body) {
+            await response.body?.cancel().catch(() => undefined);
+            throw new ArenaError("Arena returned an invalid or oversized editorial response.");
+          }
+          const reader = response.body.getReader();
+          const chunks: Uint8Array[] = [];
+          let size = 0;
+          try {
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) { break; }
+              size += value.byteLength;
+              if (size > maxBytes) { throw new ArenaError("Arena returned an oversized editorial response."); }
+              chunks.push(value);
+            }
+          } catch (error) {
+            await reader.cancel().catch(() => undefined);
+            if (error instanceof ArenaError) { throw error; }
+            throw new ArenaError("Could not download the editorial (connection or timeout).");
+          } finally { reader.releaseLock(); }
+          let value: unknown;
+          try { value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks, size))); }
+          catch { throw new ArenaError("Arena returned an invalid UTF-8 editorial response."); }
+          const editorial = parseProblemEditorial(value, arenaNumber);
+          if (!editorial) { throw new ArenaError("Arena returned an unexpected editorial response."); }
+          return editorial;
+        }
+      }, signal);
+    } catch (error) {
+      if (error instanceof ArenaError && error.status === 404) {
+        throw new ArenaError("Editorial not available.", 404);
+      }
+      throw error;
+    }
   }
 
   getMyBadges(signal?: AbortSignal): Promise<MyBadges> {
