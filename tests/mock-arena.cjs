@@ -1,0 +1,54 @@
+// In-memory Fetch transport: no network, no real tokens.
+const assert = require('node:assert/strict');
+const TOKEN = 'noca_at_' + 'a'.repeat(43);
+const SUBMISSION_ID = '3fafeb4a-8664-4dd0-812c-0725d90fb063';
+const profile = {
+  username: 'student', fullname: 'Example Student',
+  avatar: { mime_type: 'image/png', data_base64: 'iVBORw0KGgo=' },
+  security: { password_login_enabled: true, password_changed_at: null,
+    password_age_days: null, two_factor_enabled: false, google_login_enabled: false }
+};
+const submission = {
+  submission_id: SUBMISSION_ID, arena_number: 1234, language_id: 'gcc-c17',
+  problem_set_id: null, submitted_at: '2026-12-06T12:30:15Z',
+  status: 'QUEUED', verdict: null
+};
+const verdict = {
+  ...submission, status: 'DONE', verdict: 'AC',
+  judgment_id: '1c494378-714c-4ef9-a41c-427853dc5fc6',
+  started_at: '2026-12-06T12:30:16Z', finished_at: '2026-12-06T12:30:18Z',
+  max_wall_time_ms: 125, max_memory_kb: 8192, compile_log: null,
+  source_size_bytes: 22, source_filename: 'main.c', failed_test_case: null
+};
+function problem(status, headers = {}) {
+  return new Response(JSON.stringify({ type: 'about:blank', title: 'Mock error', status }),
+    { status, headers: { 'Content-Type': 'application/problem+json', ...headers } });
+}
+function mockArena({ errorStatus, prefix = '', capabilities = ['profile:read', 'submissions:create', 'submissions:verdict'] } = {}) {
+  const calls = [];
+  const transport = async (url, options) => {
+    calls.push({ url, options });
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.credentials, 'omit');
+    const path = new URL(url).pathname;
+    if (options.headers.Authorization !== 'Bearer ' + TOKEN) return problem(401);
+    if (errorStatus) return problem(errorStatus, errorStatus === 429 ? { 'Retry-After': '5' } : {});
+    if (path === prefix + '/api/v1/users/me' && options.method === 'GET') {
+      return capabilities.includes('profile:read') ? Response.json(profile) : problem(403);
+    }
+    if (path === prefix + '/api/v1/problems/1234/submissions' && options.method === 'POST') {
+      if (!capabilities.includes('submissions:create')) return problem(403);
+      assert.ok(options.headers['Idempotency-Key']);
+      const body = JSON.parse(options.body);
+      assert.equal(body.language_id, 'gcc-c17');
+      return Response.json(submission, { status: 201,
+        headers: { Location: prefix + '/api/v1/submissions/' + SUBMISSION_ID } });
+    }
+    if (path === prefix + '/api/v1/submissions/' + SUBMISSION_ID && options.method === 'GET') {
+      return capabilities.includes('submissions:verdict') ? Response.json(verdict) : problem(403);
+    }
+    return problem(404);
+  };
+  return { transport, calls };
+}
+module.exports = { mockArena, TOKEN, SUBMISSION_ID, profile, submission, verdict };

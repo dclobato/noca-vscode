@@ -29,19 +29,53 @@
       {
         "command": "nocaArena.about",
         "title": "NOCA Arena: About"
+      },
+      {
+        "command": "nocaArena.configureToken",
+        "title": "NOCA Arena: Configure or Replace Token"
+      },
+      {
+        "command": "nocaArena.validateToken",
+        "title": "NOCA Arena: Validate Token"
+      },
+      {
+        "command": "nocaArena.removeToken",
+        "title": "NOCA Arena: Remove Local Token"
+      },
+      {
+        "command": "nocaArena.tokenStatus",
+        "title": "NOCA Arena: Manage Local Token"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "NOCA Arena",
+      "properties": {
+        "nocaArena.serverUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "description": "HTTPS URL of the Arena server (HTTP allowed for 10.0.0.0/8). Tokens are stored separately in SecretStorage."
+        }
+      }
+    }
   },
   "scripts": {
     "check": "tsc --noEmit",
     "compile": "tsc",
     "watch": "tsc --watch",
     "vscode:prepublish": "npm run compile",
-    "package": "vsce package --no-dependencies"
+    "package": "vsce package --no-dependencies",
+    "test": "npm run compile && node --test tests/*.test.cjs"
   },
   "devDependencies": {
     "@types/vscode": "1.95.0",
     "@vscode/vsce": "4.1.1",
     "typescript": "5.9.3"
-  }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionKind": [
+    "ui"
+  ]
 }

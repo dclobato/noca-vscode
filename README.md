@@ -6,9 +6,9 @@ training platform. Submit solutions and receive online judge verdicts without
 leaving the editor.
 
 > [!NOTE]
-> This project is in its initial development stage. The extension skeleton is
-> available, but token authentication, submission, and verdict tracking are not
-> implemented yet. The first release focuses exclusively on Arena, not Contest.
+> Local token management and authenticated profile are implemented and tested
+> against a real Arena instance. The initial REST client is ready; catalogue,
+> submission and verdict UI are planned. The first release focuses on Arena.
 
 ## Features
 
@@ -30,12 +30,15 @@ infrastructure evaluates each submission.
 
 ## Planned workflow
 
-Once Arena supports access tokens and the submission API:
+Configure a token now; the submission workflow will be available once the Arena operations are implemented:
 
 1. Generate a dedicated token in your Arena profile, with the capabilities to
-   submit solutions and read your own submission verdicts.
+   read your profile, submit solutions and read your own submission verdicts,
+   as they become available.
 2. Open the Command Palette (Ctrl+Shift+P) in VS Code and run **NOCA Arena:
-   Configure Token**. Enter your server URL and token.
+   Configure or Replace Token**. Enter your server URL, choose how long to keep
+   the token locally (2 hours by default, other durations or until manually
+   removed), and enter the masked token.
 3. Open your solution in the editor and run **NOCA Arena: Submit Solution**.
    Enter the problem number and confirm the language.
 4. Continue coding while the extension tracks the submission in the background.
@@ -46,7 +49,7 @@ A successful submission could look like this:
 NOCA Arena — Problem #1024
 Submitting solution.cpp (C++23)...
 
-Submission #58392
+Submission 3fafeb4a-8664-4dd0-812c-0725d90fb063
 Status: Judging...
 
 ✓ Accepted
@@ -84,14 +87,16 @@ the extension use the same Arena submission service and judging infrastructure.
 └─────────────────────────────┘
 ```
 
-The extension will use VS Code's SecretStorage API for access tokens, bind each
-token to its configured server, and authenticate over HTTPS. It will not store
+The extension uses VS Code's SecretStorage API for access tokens, binds each
+token to its configured server, and authenticates over HTTPS (HTTP is allowed for literal IP addresses in
+10.0.0.0/8 for local testing; traffic is not encrypted). It will not store
 tokens in workspace settings, source files, or logs. Arena remains responsible
 for authorization, token expiration and revocation, problem visibility, and
 the applicable submission and language policies.
 
-The exact REST paths, request formats, and response states are pending the
-[API contract](https://git.lobato.org:10880/dclobato/noca-vscode/issues/1).
+The first REST operations are consolidated in the [API contract](docs/API_CONTRACT.md),
+following the corresponding NOCA issues. The client is tested with an injectable
+mock transport until the operations are available.
 The extension will not depend on HTML scraping or browser session cookies.
 
 ## Roadmap and NOCA dependencies
@@ -126,8 +131,8 @@ Future Arena features include:
 
 ## Development
 
-The skeleton uses TypeScript, npm, and the native VS Code Extension API. It has
-no runtime dependencies and does not contact the Arena yet.
+The extension uses TypeScript, npm, and the native VS Code Extension API. It has
+no runtime dependencies.
 
 Prerequisites: VS Code 1.95 or later and Node.js 22 or later with npm.
 
@@ -135,11 +140,32 @@ Prerequisites: VS Code 1.95 or later and Node.js 22 or later with npm.
 npm ci
 npm run check
 npm run compile
+npm test
 ```
 
 Open this repository in VS Code and press F5 to start an Extension Development
 Host. In that window, open the Command Palette and run **NOCA Arena: About**.
 The command displays the current development status of the extension.
+
+### Shared computers
+
+The **NOCA Arena** status bar item shows whether a local token is stored;
+hover or click to see its expiration and manage it. Choose two hours for a
+typical class (preselected by default), a shorter 10-minute session, another
+duration up to 24 hours, or
+**Until removed** on personal computers. Finite expiration is
+absolute, not extended by use or restarting VS Code. With VS Code running,
+the extension schedules expiration; with VS Code closed it removes expired
+credentials on the next activation. A token with a finite local deadline is
+never used after it. A token without a local deadline is still subject to
+server-side validity and revocation. **NOCA Arena: Remove Local Token** deletes
+the local copy immediately;
+it does not revoke the server token. Always remove your token before leaving
+a shared computer. **Validate Token** requires the Arena profile-read
+capability, and an unavailable profile operation is not a failed authentication.
+Successful validation opens a VS Code profile card with the name, username, avatar,
+password age and change date, login methods and local credential retention.
+The card closes when the local credential is removed, replaced or expires.
 
 Use `npm run watch` to rebuild when TypeScript files change. The initial project
 layout is:
@@ -148,7 +174,13 @@ layout is:
 noca-vscode/
 ├── .vscode/          # Local extension debugging and build tasks
 ├── src/
-│   └── extension.ts  # Extension activation and commands
+│   ├── extension.ts  # Extension activation and commands
+│   ├── credentials.ts # Local credential lifecycle
+│   ├── api-contract.ts # REST types
+│   ├── api-client.ts # HTTP client
+│   └── profile-card.ts # Authenticated profile view
+├── tests/            # Offline fixtures and automated tests
+├── docs/             # Consolidated client API contract
 ├── package.json      # Extension manifest and build scripts
 ├── package-lock.json # Locked development dependencies
 └── tsconfig.json     # TypeScript compiler configuration
