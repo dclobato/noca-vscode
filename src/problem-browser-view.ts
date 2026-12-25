@@ -223,7 +223,7 @@ footer { display: flex; justify-content: space-between; align-items: center; fle
       busy = false; total = 0; offset = 0;
       byId('error').textContent = message.message; byId('error').hidden = false;
       byId('summary').textContent = 'Unable to load problems'; byId('range').textContent = ''; byId('page').textContent = '';
-      byId('rows').replaceChildren(); empty('Adjust the filters or retry the search.'); updateControls();
+      byId('rows').replaceChildren(); empty(message.retryLater ? 'Wait before searching again.' : 'Adjust the filters or retry the search.'); updateControls();
     }
   });
   request(true);

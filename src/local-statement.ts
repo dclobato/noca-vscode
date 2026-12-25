@@ -7,6 +7,7 @@ import { ArenaClient, ArenaError } from "./api-client";
 import { Credential, normalizeServer } from "./credentials";
 import { readSubmissionContext, StatementPreview } from "./problem-package";
 import { renderStatementView } from "./statement-view";
+import { arenaErrorMessage } from "./retry-notice";
 
 export class LocalStatements implements vscode.Disposable {
   private readonly panels = new Map<string, vscode.WebviewPanel>();
@@ -158,8 +159,7 @@ export class LocalStatements implements vscode.Disposable {
         refreshing = true;
         void this.refresh(problem, panel).catch(error => {
           if (this.panels.get(problem.directory) === panel) {
-            void panel.webview.postMessage({ type: "contextStatus", message: error instanceof ArenaError ?
-              error.message : "Could not refresh Arena context." });
+            void panel.webview.postMessage({ type: "contextStatus", message: arenaErrorMessage(error, "Could not refresh Arena context.") });
           }
         }).finally(() => { refreshing = false; });
       });

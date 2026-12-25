@@ -26,7 +26,7 @@ type PollOptions = {
   valid: () => Promise<boolean>;
   signal: AbortSignal;
   onResult: (result: SubmissionDetails, rejudged: boolean) => void;
-  onRetry: (status: number) => void;
+  onRetry: (status: number, delayMs: number) => void;
   immediate?: boolean;
   timeoutMs?: number;
   now?: () => number;
@@ -67,8 +67,8 @@ export async function pollVerdict(options: PollOptions): Promise<PollOutcome> {
         const stopped = await state();
         if (stopped) { return stopped; }
         if (!(error instanceof ArenaError) || (error.status !== 429 && error.status !== 503)) { throw error; }
-        options.onRetry(error.status);
         delay = Math.max(interval, retryAfterMs(error.retryAfter, now()));
+        options.onRetry(error.status, delay);
         interval = Math.min(MAX_INTERVAL, Math.ceil(interval * 1.5));
         continue;
       }

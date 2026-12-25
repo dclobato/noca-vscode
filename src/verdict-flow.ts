@@ -5,6 +5,7 @@ import { Credential, normalizeServer } from "./credentials";
 import { Submission, SubmissionDetails } from "./api-contract";
 import { isUuid, resultLabel } from "./verdict-model";
 import { pollVerdict } from "./verdict-poll";
+import { secondsLabel } from "./retry-notice";
 import { renderVerdict } from "./verdict-view";
 import { saveSubmissionArchive, SavedSubmissionSummary } from "./submission-archive";
 import { findArchivedWorkspace, isOpenArchiveWorkspace, openWorkspaceArchive, savedWorkspaceSubmissions } from "./workspace-archive";
@@ -218,8 +219,8 @@ export class Verdicts implements vscode.Disposable {
               progress.report({ message: (newJudgment ? "New judgment: " : "") + resultLabel(result) });
               if (this.panels.has(id)) { this.show(result, rejudged, credential); }
             },
-            onRetry: status => progress.report({ message: status === 429
-              ? "Rate limited — waiting before next check" : "Arena temporarily unavailable — waiting before next check" })
+            onRetry: (status, delayMs) => progress.report({ message: (status === 429 ? "Rate limited" : "Arena temporarily unavailable") +
+              ` — waiting at least ${secondsLabel(delayMs)} before next check` })
           });
         } finally { cancellation.dispose(); }
       });

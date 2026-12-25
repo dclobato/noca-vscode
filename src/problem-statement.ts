@@ -3,6 +3,7 @@ import { ArenaClient, ArenaError } from "./api-client";
 import { readProblemPackage } from "./problem-package";
 import { renderStatementView } from "./statement-view";
 import { prepareWorkspace } from "./workspace-flow";
+import { arenaErrorMessage } from "./retry-notice";
 
 function inertPage(title: string, message: string): string {
   const escape = (text: string) => text.replace(/[&<>"]/g, c => ({
@@ -51,7 +52,7 @@ export class ProblemStatements implements vscode.Disposable {
       if (busy || type !== "prepareWorkspace") { return; }
       busy = true;
       void prepareWorkspace(arenaNumber, server, client, active, panel, updateStatus)
-        .catch(error => updateStatus(error instanceof ArenaError ? error.message : "Could not prepare the Arena workspace."))
+        .catch(error => updateStatus(arenaErrorMessage(error, "Could not prepare the Arena workspace.")))
         .finally(() => { busy = false; updateStatus("", true); });
     });
     panel.onDidDispose(() => {
@@ -76,7 +77,7 @@ export class ProblemStatements implements vscode.Disposable {
       }, false, false, !!openEditorial);
     } catch (error) {
       if (this.panels.get(arenaNumber) !== panel) { return; }
-      const message = error instanceof ArenaError ? error.message : "Could not open the competitor package.";
+      const message = arenaErrorMessage(error, "Could not open the competitor package.");
       panel.webview.html = inertPage(`Problem #${arenaNumber}`,
         message + (error instanceof ArenaError && error.status === 403 ? " Problem packages require problems:package." : "") +
         " Close this tab and retry, or use the catalogue's browser link.");

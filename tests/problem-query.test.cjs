@@ -34,6 +34,15 @@ test('reject invalid query values and malformed pages', () => {
   assert.equal(isProblemPage({ total: 0, offset: 0, limit: 25, items: [{}] }), false);
   assert.equal(isProblemPage({ total: -1, offset: 0, limit: 25, items: [] }), false);
 });
+test('difficulty accepts the full 0-10 range, including legacy zero ratings', () => {
+  const page = value => ({ total: 1, offset: 0, limit: 25, items: [{
+    arena_number: 1234, title: 'Legacy', author: null, source: null, statement_language: null,
+    judge_type: 'standard', collection: null, categories: [], difficulty: { value, state: 'measured' },
+    attempted_users: 0, solved_users: 0, ac_rate: null, favorite_users: 0, is_solved: false, is_favorite: false
+  }] });
+  for (const value of [0, 0.1, 10, null]) { assert.equal(isProblemPage(page(value)), true); }
+  for (const value of [-0.1, 10.1, '0', undefined]) { assert.equal(isProblemPage(page(value)), false); }
+});
 test('webview HTML contains the full catalogue controls and valid static script', () => {
   const html = renderProblemBrowser('test-nonce');
   for (const label of ['Categories', 'Collection', 'Language', 'Judge type', 'Source',

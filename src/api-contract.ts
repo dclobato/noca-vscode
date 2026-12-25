@@ -51,7 +51,7 @@ export interface MyBadges {
 export interface ProblemEditorial {
   arena_number: number;
   title: string;
-  release_policy: "always" | "after_ac";
+  release_policy: "always" | "after_ac" | "after_n_tries";
   editorial: string;
 }
 

@@ -24,7 +24,7 @@ export function parseProblemEditorial(value: unknown, expected: number): Problem
   if (!isArenaProblemNumber(expected) || !value || typeof value !== "object" || Array.isArray(value)) { return undefined; }
   const v = value as Record<string, unknown>;
   if (v.arena_number !== expected || typeof v.title !== "string" || !v.title.trim() || !validUtf8(v.title, 4096) ||
-      (v.release_policy !== "always" && v.release_policy !== "after_ac") ||
+      (v.release_policy !== "always" && v.release_policy !== "after_ac" && v.release_policy !== "after_n_tries") ||
       typeof v.editorial !== "string" || !validUtf8(v.editorial, MAX_EDITORIAL_BYTES)) { return undefined; }
   return { arena_number: expected, title: v.title, release_policy: v.release_policy, editorial: v.editorial };
 }

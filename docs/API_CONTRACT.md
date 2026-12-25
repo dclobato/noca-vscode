@@ -121,6 +121,13 @@ Different deployments are independent.
 No automatic retry or polling is performed. Credential or server changes
 close the panel, abort in-flight reads and prevent stale rendering.
 
+## Problem catalogue (#110)
+
+Each result's `difficulty` has a `state` (`measured`, `estimated` or
+`unknown`) and a `value` from 0 to 10, or null when unknown. New ratings use
+the 0.1–10.0 scale; a legacy stored rating of 0 is reported as `0.0`. Accept
+and display it as supplied, not as an unknown difficulty.
+
 ## Problem editorials (#116)
 
 `GET /api/v1/problems/{arena_number}/editorial` requires the independent
@@ -130,12 +137,16 @@ request is required to authorize this operation. A private/no-store 200
 response contains `arena_number`, `title`, `release_policy` and
 `editorial` (original UTF-8 Markdown). The client validates the number
 matches the request, the title and original text, and a released policy
-(`always` or `after_ac`; `never` cannot produce an authorized 200).
+(`always`, `after_ac` or `after_n_tries`; `never` cannot produce an
+authorized 200).
 The response is bounded to 4 MiB of JSON and 512 KiB of UTF-8 Markdown,
 matching the backend's package Markdown limit while allowing JSON escaping.
 
 The server controls visibility and the current policy; `after_ac` depends
 on the server's global solved status, not local result or role information.
+`after_n_tries` releases the editorial after an AC or at least N unsuccessful
+submissions, as counted by the server; the response does not include N, and
+the client neither counts attempts nor predicts the release.
 A 404 has exactly the same user-facing message for all reasons, including
 absence, nonpublication and lack of access. Handle 401/403/422/429/503
 without exposing body content; 429/503 respect Retry-After (seconds or HTTP
@@ -267,6 +278,10 @@ Retry-After header; it does not display arbitrary server error content.
 account/business-rule restrictions. 404 can hide inaccessible resources or
 indicate an operation not yet implemented. 409 is a conflict, 413 a size
 limit, 422 invalid data, 429 rate limiting, and 503 temporary unavailability.
+Rate-limit (429) and unavailability (503) notices include the wait requested
+by a valid Retry-After (seconds or HTTP date, shown up to one hour). Catalogue,
+statement, workspace, submission and token-validation actions only display it;
+ranking, badges, editorials and source retrieval also enforce a local cooldown.
 The client uses a 15-second timeout and does not retry automatically.
 
 Run `npm test` for credential lifecycle tests and the injectable Fetch mock in

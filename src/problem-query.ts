@@ -71,7 +71,8 @@ function problemSummary(value: unknown): value is ProblemSummary {
     oneOf(value.judge_type, JUDGE_TYPES) && (value.collection === null || namedSlug(value.collection)) &&
     Array.isArray(value.categories) && value.categories.every(namedSlug) &&
     oneOf(value.difficulty.state, ["measured", "estimated", "unknown"]) &&
-    nullableNumber(value.difficulty.value, 0.1, 10) &&
+    // Legacy stored ratings of 0 are valid, although new ratings start at 0.1.
+    nullableNumber(value.difficulty.value, 0, 10) &&
     [value.attempted_users, value.solved_users, value.favorite_users].every(n => n === null || integer(n)) &&
     nullableNumber(value.ac_rate, 0, 1) && typeof value.is_solved === "boolean" &&
     typeof value.is_favorite === "boolean";

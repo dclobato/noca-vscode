@@ -5,6 +5,7 @@ import { parseProblemQuery } from "./problem-query";
 import { renderProblemBrowser } from "./problem-browser-view";
 import { ProblemStatements } from "./problem-statement";
 import { isArenaProblemNumber } from "./editorial-model";
+import { arenaErrorMessage } from "./retry-notice";
 
 export class ProblemBrowser implements vscode.Disposable {
   private panel: vscode.WebviewPanel | undefined;
@@ -109,8 +110,9 @@ export class ProblemBrowser implements vscode.Disposable {
       await panel.webview.postMessage({ type: "page", data: page, requestId: m.requestId });
     } catch (error) {
       if (this.panel === panel && request === this.generation) {
-        const message = error instanceof ArenaError ? error.message : "Could not load Arena problems.";
-        await panel.webview.postMessage({ type: "error", message, requestId: m.requestId });
+        const message = arenaErrorMessage(error, "Could not load Arena problems.");
+        const retryLater = error instanceof ArenaError && (error.status === 429 || error.status === 503);
+        await panel.webview.postMessage({ type: "error", message, retryLater, requestId: m.requestId });
       }
     }
   }

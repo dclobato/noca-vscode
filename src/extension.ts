@@ -12,6 +12,7 @@ import { Rankings } from "./ranking-flow";
 import { SubmissionSources } from "./submission-source";
 import { Badges } from "./badge-flow";
 import { Editorials } from "./editorial-flow";
+import { arenaErrorMessage } from "./retry-notice";
 import { CREDENTIAL_KEY, CredentialStore, isArenaToken, normalizeServer, DEFAULT_RETENTION, Retention, RETENTION_HOURS } from "./credentials";
 
 function expirationLabel(expiresAt: number | null): string {
@@ -170,7 +171,7 @@ export function activate(context: vscode.ExtensionContext): void {
       profilePanel.reveal();
       void vscode.window.showInformationMessage("NOCA Arena: Token validated.");
     } catch (error) {
-      const message = error instanceof ArenaError ? error.message : "Could not validate the token.";
+      const message = arenaErrorMessage(error, "Could not validate the token.");
       void vscode.window.showWarningMessage(message +
         (error instanceof ArenaError && error.status === 404 ? " The profile API may not be implemented yet." : ""));
     }

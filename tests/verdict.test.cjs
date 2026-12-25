@@ -76,7 +76,7 @@ function poll(sequence, overrides = {}) {
     wait: async ms => { delays.push(ms); time += ms; },
     fetch: async () => { requests++; const next = sequence.shift(); if (next instanceof Error) throw next; return next; },
     onResult: (result, replaced) => results.push([result.status, replaced]),
-    onRetry: code => retries.push(code), ...overrides
+    onRetry: (code, delay) => retries.push([code, delay]), ...overrides
   });
   return { promise, delays, results, retries, controller, requests: () => requests };
 }
@@ -94,7 +94,7 @@ test('429 and 503 honor Retry-After, other HTTP failures stop immediately', asyn
   const p = poll([new ArenaError('limited', 429, '12'), new ArenaError('unavailable', 503, 'Thu, 01 Jan 1970 00:00:25 GMT'), state('FAILED')], { immediate: true });
   assert.equal(await p.promise, 'complete');
   assert.deepEqual(p.delays, [12000, 13000]);
-  assert.deepEqual(p.retries, [429, 503]);
+  assert.deepEqual(p.retries, [[429, 12000], [503, 13000]]);
   assert.equal(retryAfterMs('bad', 0), 0);
   for (const status of [401, 403, 404, 422]) {
     const p = poll([new ArenaError('stop', status)], { immediate: true });

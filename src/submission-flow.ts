@@ -6,6 +6,7 @@ import { Credential, normalizeServer } from "./credentials";
 import { LocalProblem, readLocalAssociation } from "./local-problem";
 import { sourceWorkspace } from "./workspace-archive";
 import { readSubmissionContext } from "./problem-package";
+import { arenaErrorMessage } from "./retry-notice";
 import { freePracticeLanguages, makePending, matchesSource, mayHaveBeenSubmitted,
   PendingSubmission, PendingSubmissionStore, problemNumber, submissionBody } from "./submission-plan";
 
@@ -162,10 +163,8 @@ export class Submissions implements vscode.Disposable {
         await this.pendingStore.clear(attempt.key);
         this.snapshot = undefined;
       }
-      const reason = error instanceof ArenaError ? error.message : "Could not submit the solution.";
-      const wait = error instanceof ArenaError && error.status === 429 && /^\d+$/.test(error.retryAfter ?? "")
-        ? ` Retry after ${error.retryAfter} seconds.` : "";
-      throw new ArenaError(reason + wait + (uncertain || retry ?
+      const reason = arenaErrorMessage(error, "Could not submit the solution.");
+      throw new ArenaError(reason + (uncertain || retry ?
         " The original submission may already exist. Use NOCA Arena: Retry Pending Submission to retry with the same key; no automatic retry was made." : ""));
     }
   }
@@ -197,7 +196,7 @@ export class Submissions implements vscode.Disposable {
     if (this.busy || this.disposed) { return; }
     this.busy = true;
     try { await operation(); }
-    catch (error) { void vscode.window.showWarningMessage(error instanceof ArenaError ? error.message : "Could not submit the solution to Arena."); }
+    catch (error) { void vscode.window.showWarningMessage(arenaErrorMessage(error, "Could not submit the solution to Arena.")); }
     finally { this.busy = false; }
   }
 

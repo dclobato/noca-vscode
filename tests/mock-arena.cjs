@@ -29,7 +29,7 @@ function problem(status, headers = {}) {
   return new Response(JSON.stringify({ type: 'about:blank', title: 'Mock error', status }),
     { status, headers: { 'Content-Type': 'application/problem+json', ...headers } });
 }
-function mockArena({ errorStatus, prefix = '', editorialPolicy = 'always', editorialSolved = false, editorialExists = true,
+function mockArena({ errorStatus, prefix = '', editorialPolicy = 'always', editorialSolved = false, editorialTriesReached = false, editorialExists = true,
   problemVisible = true, capabilities = ['profile:read', 'submissions:create', 'submissions:verdict', 'submissions:source', 'ranking:read', 'badges:read', 'editorials:read'] } = {}) {
   const calls = [];
   const transport = async (url, options) => {
@@ -83,7 +83,8 @@ function mockArena({ errorStatus, prefix = '', editorialPolicy = 'always', edito
       assert.equal(options.body, undefined);
       assert.equal(new URL(url).search, '');
       if (!capabilities.includes('editorials:read')) return problem(403);
-      if (!editorialExists || !problemVisible || editorialPolicy === 'never' || (editorialPolicy === 'after_ac' && !editorialSolved)) return problem(404);
+      if (!editorialExists || !problemVisible || editorialPolicy === 'never' || (editorialPolicy === 'after_ac' && !editorialSolved) ||
+          (editorialPolicy === 'after_n_tries' && !editorialSolved && !editorialTriesReached)) return problem(404);
       return Response.json({ ...editorial, release_policy: editorialPolicy }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
     if (path === prefix + '/api/v1/submissions/' + SUBMISSION_ID && options.method === 'GET') {

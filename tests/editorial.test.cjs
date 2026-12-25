@@ -40,14 +40,15 @@ test('editorial-only token uses the dedicated private GET without profile, searc
   assert.equal(other.calls.length, 1);
 });
 
-test('server controls always and after_ac; all unavailable cases are indistinguishable', async () => {
-  for (const options of [{ editorialPolicy: 'always' }, { editorialPolicy: 'after_ac', editorialSolved: true }]) {
+test('server controls always, after_ac and after_n_tries; all unavailable cases are indistinguishable', async () => {
+  for (const options of [{ editorialPolicy: 'always' }, { editorialPolicy: 'after_ac', editorialSolved: true },
+    { editorialPolicy: 'after_n_tries', editorialSolved: true }, { editorialPolicy: 'after_n_tries', editorialTriesReached: true }]) {
     const mock = mockArena({ prefix: '/training', capabilities: ['editorials:read'], ...options });
     const client = new ArenaClient(server, async () => credential, mock.transport);
     assert.deepEqual(await client.getProblemEditorial(1234), { ...editorial, release_policy: options.editorialPolicy });
   }
   for (const options of [{ editorialPolicy: 'never', editorialSolved: true }, { editorialPolicy: 'after_ac' },
-    { editorialExists: false }, { problemVisible: false }]) {
+    { editorialPolicy: 'after_n_tries' }, { editorialExists: false }, { problemVisible: false }]) {
     const mock = mockArena({ prefix: '/training', capabilities: ['editorials:read'], ...options });
     const client = new ArenaClient(server, async () => credential, mock.transport);
     await assert.rejects(client.getProblemEditorial(1234), e => e.status === 404 && e.message === 'Editorial not available.');
